@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { SerwistProvider } from "@serwist/turbopack/react";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { paletteScript } from "@/lib/color-palette";
 import "./globals.css";
 
 const inter = Inter({
@@ -42,6 +43,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${inter.variable} ${aubette.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: paletteScript }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           {/* Off in dev so stale caches don't hide changes. No reload on reconnect: sync catches up instead */}

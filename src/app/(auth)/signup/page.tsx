@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { GoogleSignIn } from "@/components/auth/google-sign-in";
 import { NextLink } from "@/components/auth/next-link";
 import { SignupForm } from "./signup-form";
 
@@ -12,6 +13,10 @@ export default function SignupPage() {
 
       <Suspense>
         <SignupForm />
+      </Suspense>
+
+      <Suspense>
+        <GoogleSignIn />
       </Suspense>
 
       <p className="text-center text-sm text-muted-foreground">

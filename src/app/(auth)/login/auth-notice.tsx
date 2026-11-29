@@ -10,6 +10,11 @@ const notices = {
     text: "That link expired or was already used. Request a new one.",
     className: "bg-destructive/10 text-destructive",
   },
+  "google-sign-in-failed": {
+    icon: TriangleAlert,
+    text: "Google sign-in didn’t finish. Try again or log in with your email.",
+    className: "bg-destructive/10 text-destructive",
+  },
 };
 
 /** Banner from ?notice=..., set by logout and by /auth/confirm. Render inside <Suspense>. */

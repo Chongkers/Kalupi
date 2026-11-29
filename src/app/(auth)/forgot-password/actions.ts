@@ -16,9 +16,12 @@ export async function sendResetLink(_prevState: ForgotState, formData: FormData)
     redirectTo: `${await siteOrigin()}/auth/confirm?next=/reset-password`,
   });
 
-  // Rate limits are worth reporting; "no such user" is not (it would reveal who has an account)
+  // Show throttling and service failures while keeping account lookup results private.
   if (error?.status === 429) {
     return { error: "Too many emails sent. Wait a few minutes and try again." };
+  }
+  if (error && (!error.status || error.status >= 500)) {
+    return { error: "We couldn’t request a reset link right now. Try again in a few minutes." };
   }
 
   return { sentTo: email };

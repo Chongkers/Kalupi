@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kalupi · Design prototype</title>
+  <link rel="stylesheet" href="prototype.css?v=layout-drag">
+  <script type="module" src="prototype.js?v=layout-drag"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div class="brand-controls">
+        <a class="brand" href="#dashboard" aria-label="Kalupi dashboard"><img src="brand/kalupi-logo.png" alt=""></a>
+        <button class="mode-toggle" type="button" data-action="toggle-dark" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1 9 9 0 1 0 20.9 13.35Z"/></svg>
+          Dark mode
+        </button>
+      </div>
+      <nav aria-label="Main navigation"></nav>
+      <p class="demo">Prototype · Sample data</p>
+    </aside>
+    <main id="main"></main>
+  </div>
+  <div id="switcher" aria-label="Dashboard prototype variants" hidden></div>
+  <dialog id="entry" class="dialog" aria-labelledby="entry-title">
+    <form id="entry-form">
+      <div class="dialog-heading">
+        <span class="tile dialog-icon" aria-hidden="true"></span>
+        <h2 id="entry-title">Add expense</h2>
+        <button type="button" class="dialog-close" aria-label="Close add expense" data-dialog-close>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="dialog-fields">
+        <label class="entry-type-field" hidden>
+          Type
+          <span class="dialog-control">
+            <select name="entry-type">
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </select>
+          </span>
+        </label>
+        <label class="description-field">
+          Description
+          <input name="description" maxlength="80" placeholder="e.g. Weekend groceries" required>
+        </label>
+        <label>
+          Amount<span class="sr-only"> in pesos</span>
+          <span class="dialog-control amount-control"><span aria-hidden="true">₱</span><input name="amount" type="number" inputmode="decimal" min=".01" step=".01" placeholder="0.00" required></span>
+        </label>
+        <label>
+          Account
+          <span class="dialog-control account-control">
+            <span class="tile account-mark" aria-hidden="true"></span>
+            <select name="account"></select>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </label>
+      </div>
+      <p class="dialog-note note" hidden>Sample data. Changes last until you reload.</p>
+      <div class="dialog-footer">
+        <button type="button" data-dialog-close>Cancel</button>
+        <button class="primary" type="submit">Save expense</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="preset-dialog" class="dialog" aria-labelledby="preset-title">
+    <form>
+      <div class="dialog-heading"><h2 id="preset-title">Edit presets</h2></div>
+      <div class="preset-fields">
+        <div class="preset-select"><label for="preset-select">Preset</label><select id="preset-select" name="preset" autofocus></select></div>
+        <fieldset><legend>Choose an icon</legend><div class="preset-icons"></div></fieldset>
+        <div class="preset-preview"></div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" data-preset-cancel>Cancel</button>
+        <button class="primary" type="submit">Save icon</button>
+      </div>
+    </form>
+  </dialog>
+  <p id="status" class="sr-only" aria-live="polite"></p>
+</body>
+</html>

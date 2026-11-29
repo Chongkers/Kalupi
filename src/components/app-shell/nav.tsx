@@ -103,10 +103,10 @@ function BottomLinks({ isActive }: { isActive: IsActive }) {
         <div className="relative flex-1 self-stretch">
           <AddEntryLink
             aria-label="Add entry"
-            className="group absolute bottom-[calc(-1*env(safe-area-inset-bottom))] left-1/2 flex w-30 -translate-x-1/2 flex-col text-primary-foreground drop-shadow-md transition-transform active:scale-95"
+            className="group absolute bottom-[calc(-1*env(safe-area-inset-bottom))] left-1/2 flex w-30 -translate-x-1/2 flex-col text-primary-foreground transition-transform active:scale-95"
           >
             <svg viewBox="0 0 120 56" className="block h-14 w-30 fill-primary" aria-hidden>
-              <path d="M0 56C20 56 24 48 27 38C30.6 26 42 4 60 4S89.4 26 93 38C96 48 100 56 120 56Z" />
+              <path d="M0 56C20 56 26 53 31 39C36 25 44 4 60 4C76 4 84 25 89 39C94 53 100 56 120 56Z" />
             </svg>
             {/* Fills the safe area under the bell on phones with a home indicator */}
             <span className="h-[env(safe-area-inset-bottom)] w-full bg-primary" />
