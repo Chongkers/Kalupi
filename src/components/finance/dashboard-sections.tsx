@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { db, getMeta, setMeta } from "@/lib/local/db";
 import { cn } from "@/lib/utils";
@@ -44,6 +45,50 @@ export function DashboardSections({ sections }: { sections: Record<Section, Reac
         </div>
       ))}
     </section>
+  );
+}
+
+export function DashboardSectionCard({
+  section,
+  action,
+  children,
+  className,
+  contentClassName,
+}: {
+  section: Section;
+  action: ReactNode;
+  children: ReactNode;
+  className?: string;
+  contentClassName?: string;
+}) {
+  const [collapsed, setCollapsed] = useState(false);
+  const contentId = useId();
+  const title = labels[section];
+
+  return (
+    <Card className={cn(className, collapsed && "md:gap-0")}>
+      <CardHeader className="md:items-center md:gap-x-2">
+        <CardTitle className="text-lg font-semibold">{title}</CardTitle>
+        <CardAction className="flex items-center gap-1 md:-my-2 md:self-center">
+          {action}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="hidden size-11 md:inline-flex"
+            aria-label={`${collapsed ? "Expand" : "Collapse"} ${title}`}
+            aria-expanded={!collapsed}
+            aria-controls={contentId}
+            onClick={() => setCollapsed(value => !value)}
+          >
+            {collapsed ? <ChevronDown aria-hidden /> : <ChevronUp aria-hidden />}
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent id={contentId} className={cn(contentClassName, collapsed && "md:hidden")}>
+        {children}
+      </CardContent>
+    </Card>
   );
 }
 

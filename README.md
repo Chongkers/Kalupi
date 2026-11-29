@@ -73,6 +73,8 @@ First release (the MVP in [docs/roadmap.md](docs/roadmap.md)): accounts, transac
 
 ## Run locally
 
+To preview the approved shipping design, run `npm run prototype` and open http://127.0.0.1:4173/. Prototype B opens by default. See [DESIGN.md](DESIGN.md) for the implementation reference.
+
 1. `npm install`
 2. Copy `.env.example` to `.env.local` and fill in the Supabase values
 3. `npm run dev` and open http://localhost:3000

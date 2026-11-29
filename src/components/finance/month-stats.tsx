@@ -154,29 +154,6 @@ export function FlowStat({
       <span className={cn(statAmount, amountColor)}>
         {amount}
       </span>
-      <div className="flex gap-0.5" role="group" aria-label={`${label} by week`}>
-        {weeks.map(({ start, end, total }) => (
-          <button
-            key={start}
-            type="button"
-            aria-label={`${label}, days ${start} to ${end}, ${formatPeso(total)}`}
-            aria-pressed={selected === start}
-            onClick={() => setSelected(selected === start ? undefined : start)}
-            className="flex min-h-12 min-w-0 flex-1 flex-col items-center gap-1 rounded-sm text-[10px] whitespace-nowrap tabular-nums text-muted-foreground outline-ring hover:bg-accent focus-visible:outline-2 aria-pressed:bg-accent max-[374px]:text-[9px]"
-          >
-            <span className="relative flex h-9 w-full justify-center overflow-hidden border-b border-border">
-              <span
-                style={{ height: `${(total / peak) * 100}%` }}
-                className={cn("absolute bottom-0 w-2 rounded-t-sm", direction === "in" ? "bg-income" : "bg-expense")}
-              />
-            </span>
-            {start}–{end}
-          </button>
-        ))}
-      </div>
-      <output className="text-xs text-muted-foreground empty:sr-only" aria-live="polite">
-        {selection && <>{selection.start}–{selection.end} · {formatPeso(selection.total)}</>}
-      </output>
       <Dialog>
         <DialogTrigger asChild>
           <Button
@@ -184,19 +161,48 @@ export function FlowStat({
             variant="ghost"
             size="xs"
             className="min-h-8 self-start px-1 text-muted-foreground"
-            aria-label={`Daily breakdown for ${label.toLowerCase()}`}
+            aria-label={`Breakdown for ${label.toLowerCase()}`}
           >
-            Daily breakdown <Maximize2 aria-hidden />
+            Breakdown <Maximize2 aria-hidden />
           </Button>
         </DialogTrigger>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
           <DialogHeader className="pr-8">
-            <DialogTitle>{label} · Daily breakdown</DialogTitle>
+            <DialogTitle>{label} · Breakdown</DialogTitle>
             <DialogDescription>
               <span className={cn("font-semibold tabular-nums", amountColor)}>{amount}</span> this month
             </DialogDescription>
           </DialogHeader>
-          <DailyBars days={days} today={day} direction={direction} />
+          <section className="grid gap-2">
+            <h3 className="text-sm font-medium">Weekly breakdown</h3>
+            <div className="flex gap-0.5" role="group" aria-label={`${label} by week`}>
+              {weeks.map(({ start, end, total }) => (
+                <button
+                  key={start}
+                  type="button"
+                  aria-label={`${label}, days ${start} to ${end}, ${formatPeso(total)}`}
+                  aria-pressed={selected === start}
+                  onClick={() => setSelected(selected === start ? undefined : start)}
+                  className="flex min-h-12 min-w-0 flex-1 flex-col items-center gap-1 rounded-sm text-[10px] whitespace-nowrap tabular-nums text-muted-foreground outline-ring hover:bg-accent focus-visible:outline-2 aria-pressed:bg-accent max-[374px]:text-[9px]"
+                >
+                  <span className="relative flex h-9 w-full justify-center overflow-hidden border-b border-border">
+                    <span
+                      style={{ height: `${(total / peak) * 100}%` }}
+                      className={cn("absolute bottom-0 w-2 rounded-t-sm", direction === "in" ? "bg-income" : "bg-expense")}
+                    />
+                  </span>
+                  {start}–{end}
+                </button>
+              ))}
+            </div>
+            <output className="text-xs text-muted-foreground empty:sr-only" aria-live="polite">
+              {selection && <>{selection.start}–{selection.end} · {formatPeso(selection.total)}</>}
+            </output>
+          </section>
+          <section className="grid gap-2">
+            <h3 className="text-sm font-medium">Daily breakdown</h3>
+            <DailyBars days={days} today={day} direction={direction} />
+          </section>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <Change now={total} before={lastMonthToDate} beforeLabel={lastMonthLabel} direction={direction} />
             {footer}

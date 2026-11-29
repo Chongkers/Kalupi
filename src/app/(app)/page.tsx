@@ -7,7 +7,7 @@ import { ChevronRight, HandCoins, Plus, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { SetupDialog } from "@/components/setup/setup-dialog";
 import { BudgetBar } from "@/components/finance/budget-bar";
-import { DashboardSections } from "@/components/finance/dashboard-sections";
+import { DashboardSectionCard, DashboardSections } from "@/components/finance/dashboard-sections";
 import { DashboardAccountMark } from "@/components/finance/dashboard-account-mark";
 import { QuickAdd } from "@/components/finance/quick-add";
 import { BillDueRow, PayBillDialog } from "@/components/bills/bill-due";
@@ -15,7 +15,7 @@ import { ProgressRing } from "@/components/trackers/progress-ring";
 import { BudgetDial, FlowStat, noSpendStreak, StreakPill, weeklyTotals } from "@/components/finance/month-stats";
 import { TransactionList } from "@/components/finance/transaction-list";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { addMonths, dayOfMonth, formatMonth, monthStart } from "@/lib/dates";
@@ -57,16 +57,15 @@ function BillsCard({ overview }: { overview: Overview }) {
   const categoryById = new Map(overview.categories.map((c) => [c.id, c]));
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-lg font-semibold">Upcoming bills</CardTitle>
-        <CardAction>
+    <>
+      <DashboardSectionCard
+        section="bills"
+        action={
           <Link href="/bills" className={linkClass}>
             See all
           </Link>
-        </CardAction>
-      </CardHeader>
-      <CardContent>
+        }
+      >
         {shown.length > 0 ? (
           <ul className="divide-y">
             {shown.map((due) => (
@@ -82,9 +81,9 @@ function BillsCard({ overview }: { overview: Overview }) {
         ) : (
           <p className="text-muted-foreground">All of this month&apos;s bills are paid.</p>
         )}
-      </CardContent>
+      </DashboardSectionCard>
       <PayBillDialog due={paying} accounts={overview.accounts} onClose={() => setPaying(null)} />
-    </Card>
+    </>
   );
 }
 
@@ -94,41 +93,38 @@ function TrackersCard() {
   if (active.length === 0) return null;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-lg font-semibold">Trackers</CardTitle>
-        <CardAction>
-          <Link href="/trackers" className={linkClass}>
-            See all
-          </Link>
-        </CardAction>
-      </CardHeader>
-      <CardContent>
-        <ul className="flex flex-col gap-3">
-          {active.slice(0, 3).map((t) => (
-            <li key={t.id}>
-              <Link href={`/trackers/view?id=${t.id}`} className="flex items-center gap-3 rounded-lg transition-colors hover:bg-accent/40">
-                {t.kind === "split" ? (
-                  <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
-                    <HandCoins className="size-6" />
-                  </span>
-                ) : (
-                  <ProgressRing percent={(t.total / t.target_amount) * 100} size="size-14" compact />
-                )}
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate font-medium">{t.name}</span>
-                  <span className="text-sm text-muted-foreground tabular-nums">
-                    {t.kind === "split"
-                      ? splitLine(t.owedToYou, t.youOwe)
-                      : `${formatPeso(t.total, { whole: true })} of ${formatPeso(t.target_amount, { whole: true })}`}
-                  </span>
+    <DashboardSectionCard
+      section="trackers"
+      action={
+        <Link href="/trackers" className={linkClass}>
+          See all
+        </Link>
+      }
+    >
+      <ul className="flex flex-col gap-3">
+        {active.slice(0, 3).map((t) => (
+          <li key={t.id}>
+            <Link href={`/trackers/view?id=${t.id}`} className="flex items-center gap-3 rounded-lg transition-colors hover:bg-accent/40">
+              {t.kind === "split" ? (
+                <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
+                  <HandCoins className="size-6" />
                 </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
+              ) : (
+                <ProgressRing percent={(t.total / t.target_amount) * 100} size="size-14" compact />
+              )}
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-medium">{t.name}</span>
+                <span className="text-sm text-muted-foreground tabular-nums">
+                  {t.kind === "split"
+                    ? splitLine(t.owedToYou, t.youOwe)
+                    : `${formatPeso(t.total, { whole: true })} of ${formatPeso(t.target_amount, { whole: true })}`}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </DashboardSectionCard>
   );
 }
 
@@ -270,77 +266,70 @@ function Dashboard({ overview }: { overview: Overview }) {
         sections={{
           bills: <BillsCard overview={overview} />,
           activity: (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg font-semibold">Recent transactions</CardTitle>
-                <CardAction>
-                  <Link href="/transactions" className={linkClass}>
-                    See all
-                  </Link>
-                </CardAction>
-              </CardHeader>
-              <CardContent>
-                {recent.length > 0 ? (
-                  <TransactionList transactions={recent} accounts={accounts} categories={categories} today={today} grouped={false} />
-                ) : (
-                  <p className="text-muted-foreground">Nothing logged yet. Tap + to add your first entry.</p>
-                )}
-              </CardContent>
-            </Card>
+            <DashboardSectionCard
+              section="activity"
+              action={
+                <Link href="/transactions" className={linkClass}>
+                  See all
+                </Link>
+              }
+            >
+              {recent.length > 0 ? (
+                <TransactionList transactions={recent} accounts={accounts} categories={categories} today={today} grouped={false} />
+              ) : (
+                <p className="text-muted-foreground">Nothing logged yet. Tap + to add your first entry.</p>
+              )}
+            </DashboardSectionCard>
           ),
           trackers: <TrackersCard />,
           budgets: budget && budget.lines.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg font-semibold">Budgets</CardTitle>
-                <CardAction>
-                  <Link href="/budgets" className={linkClass}>
-                    Manage
-                  </Link>
-                </CardAction>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-4">
-                {budget.lines.slice(0, 5).map((line) => (
-                  <BudgetBar key={line.categoryId} line={line} category={categories.find((c) => c.id === line.categoryId)} />
-                ))}
-              </CardContent>
-            </Card>
+            <DashboardSectionCard
+              section="budgets"
+              contentClassName="flex flex-col gap-4"
+              action={
+                <Link href="/budgets" className={linkClass}>
+                  Manage
+                </Link>
+              }
+            >
+              {budget.lines.slice(0, 5).map((line) => (
+                <BudgetBar key={line.categoryId} line={line} category={categories.find((c) => c.id === line.categoryId)} />
+              ))}
+            </DashboardSectionCard>
           ),
           accounts: (
-            <Card className="min-w-0 @container/accounts">
-              <CardHeader>
-                <CardTitle className="text-lg font-semibold">Accounts</CardTitle>
-                <CardAction>
-                  <Link href="/settings/accounts" className={linkClass}>View accounts</Link>
-                </CardAction>
-              </CardHeader>
-              <CardContent>
-                {activeAccounts.length > 0 ? (
-                  <ul className="grid gap-2 @lg/accounts:grid-cols-2">
-                    {activeAccounts.map((account) => (
-                      <li key={account.id} className="min-w-0">
-                        <Link
-                          href={{ pathname: "/transactions", query: { account: account.id } }}
-                          className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-lg bg-muted/55 px-2.5 py-2 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary"
-                        >
-                          <DashboardAccountMark account={account} />
-                          <span className="flex min-w-0 flex-col">
-                            <span className="text-sm leading-tight font-medium [overflow-wrap:anywhere]">{account.name}</span>
-                            <span className="text-xs text-muted-foreground">{ACCOUNT_KIND_LABELS[account.kind]}</span>
-                          </span>
-                          <span className={`text-sm font-semibold tabular-nums ${account.balance < 0 ? "text-expense" : ""}`}>
-                            {formatPeso(account.balance)}
-                          </span>
-                          <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-sm text-muted-foreground">No active accounts.</p>
-                )}
-              </CardContent>
-            </Card>
+            <DashboardSectionCard
+              section="accounts"
+              className="min-w-0 @container/accounts"
+              action={
+                <Link href="/settings/accounts" className={linkClass}>View accounts</Link>
+              }
+            >
+              {activeAccounts.length > 0 ? (
+                <ul className="grid gap-2 @lg/accounts:grid-cols-2">
+                  {activeAccounts.map((account) => (
+                    <li key={account.id} className="min-w-0">
+                      <Link
+                        href={{ pathname: "/transactions", query: { account: account.id } }}
+                        className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-lg bg-muted/55 px-2.5 py-2 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary"
+                      >
+                        <DashboardAccountMark account={account} />
+                        <span className="flex min-w-0 flex-col">
+                          <span className="text-sm leading-tight font-medium [overflow-wrap:anywhere]">{account.name}</span>
+                          <span className="text-xs text-muted-foreground">{ACCOUNT_KIND_LABELS[account.kind]}</span>
+                        </span>
+                        <span className={`text-sm font-semibold tabular-nums ${account.balance < 0 ? "text-expense" : ""}`}>
+                          {formatPeso(account.balance)}
+                        </span>
+                        <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">No active accounts.</p>
+              )}
+            </DashboardSectionCard>
           ),
         }}
       />

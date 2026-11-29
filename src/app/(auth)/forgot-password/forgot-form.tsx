@@ -18,8 +18,7 @@ export function ForgotForm() {
       <div className="flex items-start gap-3 rounded-xl bg-mint p-4 text-mint-foreground">
         <MailCheck className="mt-0.5 size-5 shrink-0" />
         <p className="text-sm">
-          If <strong>{state.sentTo}</strong> has a Kalupi account, a reset link is on its way. Open it on this
-          device.
+          If <strong>{state.sentTo}</strong> has a Kalupi account, a reset link is on its way.
         </p>
       </div>
     );
