@@ -3,18 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AddEntryLink } from "@/components/finance/add-entry";
-import { HandCoins, Plus } from "lucide-react";
+import { ChevronRight, HandCoins, Plus, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { SetupDialog } from "@/components/setup/setup-dialog";
 import { BudgetBar } from "@/components/finance/budget-bar";
-import { AccountIcon } from "@/components/finance/category-icon";
+import { DashboardSections } from "@/components/finance/dashboard-sections";
+import { DashboardAccountMark } from "@/components/finance/dashboard-account-mark";
 import { QuickAdd } from "@/components/finance/quick-add";
 import { BillDueRow, PayBillDialog } from "@/components/bills/bill-due";
 import { ProgressRing } from "@/components/trackers/progress-ring";
-import { BudgetDial, FlowStat, noSpendStreak, StreakPill } from "@/components/finance/month-stats";
+import { BudgetDial, FlowStat, noSpendStreak, StreakPill, weeklyTotals } from "@/components/finance/month-stats";
 import { TransactionList } from "@/components/finance/transaction-list";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { addMonths, dayOfMonth, formatMonth, monthStart } from "@/lib/dates";
@@ -25,7 +26,7 @@ import { setMeta } from "@/lib/local/db";
 import { useOverview, useTrackers, type Overview } from "@/lib/local/hooks";
 import { formatPeso, formatSignedPeso } from "@/lib/money";
 
-const statLabel = "text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+const statLabel = "text-base font-semibold leading-tight text-foreground";
 const linkClass = "text-sm font-medium text-primary underline underline-offset-4";
 
 function MonthLine({ today }: { today: string }) {
@@ -144,6 +145,9 @@ function Dashboard({ overview }: { overview: Overview }) {
   const { day, of } = dayOfMonth(today);
   const inDays = dailyTotals(monthSpending, "income", of, overview.openingBalanceId);
   const outDays = dailyTotals(monthSpending, "expense", of);
+  const incomeWeeks = weeklyTotals(inDays);
+  const expenseWeeks = weeklyTotals(outDays);
+  const peak = Math.max(1, ...[...incomeWeeks, ...expenseWeeks].map(week => week.total));
   const net = moneyIn - moneyOut;
 
   // Last month up to the same day, so a half-finished month compares fairly
@@ -164,20 +168,22 @@ function Dashboard({ overview }: { overview: Overview }) {
     <>
       <QuickAdd overview={overview} />
 
-      {/* Stat row (mockups p.1 and p.10) */}
-      {/* Phones: balance, then In | Out side by side, then budget, all on one screen */}
-      <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
-        <Card className="col-span-2 xl:col-span-1 [--card-spacing:--spacing(3)] md:[--card-spacing:--spacing(4)]">
-          <CardContent className="flex h-full flex-col gap-1">
-            <span className={statLabel}>Available balance</span>
-            <span className={`text-2xl font-bold tabular-nums md:text-3xl ${balance < 0 ? "text-expense" : ""}`}>
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.15fr]">
+        <Card className="min-w-0 bg-primary/10">
+          <CardContent className="relative flex flex-col gap-1">
+            <span className={statLabel}>Total balance</span>
+            <Wallet aria-hidden strokeWidth={1.25} className="pointer-events-none absolute top-1 right-4 size-14 -rotate-12 text-primary/30" />
+            <span className={`relative text-[clamp(1.75rem,3.3vw,2.5rem)] leading-tight font-bold tracking-tight tabular-nums [overflow-wrap:anywhere] ${balance < 0 ? "text-expense" : ""}`}>
               {formatPeso(balance)}
             </span>
-            <span className="text-sm text-muted-foreground">
+            <Link href="/settings/accounts" className="relative inline-flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
               Across {activeAccounts.length} {activeAccounts.length === 1 ? "account" : "accounts"}
-              {overview.countOwed && hasOwed && ", once friends settle up"}
-            </span>
-            <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2 text-sm md:pt-3">
+              <ChevronRight className="size-3.5" aria-hidden />
+            </Link>
+            {overview.countOwed && hasOwed && (
+              <span className="pb-1 text-xs text-muted-foreground">Includes pending settle-ups</span>
+            )}
+            <div className="mt-1 flex items-center justify-between gap-2 border-t pt-2 text-sm">
               <span className="text-muted-foreground">Net this month</span>
               <span className={`font-semibold tabular-nums ${net < 0 ? "text-expense" : "text-income"}`}>
                 {formatSignedPeso(Math.abs(net), net < 0 ? "out" : "in")}
@@ -210,23 +216,40 @@ function Dashboard({ overview }: { overview: Overview }) {
             )}
           </CardContent>
         </Card>
-        <Card className="[--card-spacing:--spacing(3)] md:[--card-spacing:--spacing(4)]">
-          <CardContent className="h-full">
+        <Card className="min-w-0">
+          <CardContent className="flex flex-col gap-2">
+            {budget && budget.totalLimit > 0 ? (
+              <BudgetDial budget={budget} today={today} committed={billsLeft} />
+            ) : (
+              <>
+                <span className={statLabel}>Safe to spend</span>
+                <Button asChild size="sm" className="self-start">
+                  <Link href="/budgets">
+                    <Plus /> Set a monthly budget
+                  </Link>
+                </Button>
+              </>
+            )}
+          </CardContent>
+        </Card>
+        <Card className="min-w-0 gap-2 sm:col-span-2 xl:col-span-1">
+          <CardHeader><CardTitle className={statLabel}>Cash flow</CardTitle></CardHeader>
+          <CardContent className="grid min-w-0 grid-cols-2 gap-3 md:gap-4">
             <FlowStat
               direction="in"
               days={inDays}
+              weeks={incomeWeeks}
+              peak={peak}
               today={today}
               lastMonthToDate={prev.moneyIn}
               lastMonthLabel={prevLabel}
               footer={incomeCount > 0 ? `Money came in on ${incomeCount} ${incomeCount === 1 ? "day" : "days"}` : "No income logged yet"}
             />
-          </CardContent>
-        </Card>
-        <Card className="[--card-spacing:--spacing(3)] md:[--card-spacing:--spacing(4)]">
-          <CardContent className="h-full">
             <FlowStat
               direction="out"
               days={outDays}
+              weeks={expenseWeeks}
+              peak={peak}
               today={today}
               lastMonthToDate={prev.moneyOut}
               lastMonthLabel={prevLabel}
@@ -241,51 +264,32 @@ function Dashboard({ overview }: { overview: Overview }) {
             />
           </CardContent>
         </Card>
-        <Card className="col-span-2 xl:col-span-1 [--card-spacing:--spacing(3)] md:[--card-spacing:--spacing(4)]">
-          <CardContent className="flex h-full flex-col gap-2 md:gap-3">
-            {/* BudgetDial has its own title row, with the status badge */}
-            {budget && budget.totalLimit > 0 ? (
-              <BudgetDial budget={budget} today={today} committed={billsLeft} />
-            ) : (
-              <>
-                <span className={statLabel}>Budget used</span>
-                <Button asChild size="sm" className="self-start">
-                  <Link href="/budgets">
-                    <Plus /> Set a monthly budget
-                  </Link>
-                </Button>
-              </>
-            )}
-          </CardContent>
-        </Card>
       </div>
 
-      {/* Right under the numbers, so what's due is seen without scrolling */}
-      <BillsCard overview={overview} />
-
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg font-semibold">Recent</CardTitle>
-            <CardAction>
-              <Link href="/transactions" className={linkClass}>
-                See all
-              </Link>
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            {recent.length > 0 ? (
-              <TransactionList transactions={recent} accounts={accounts} categories={categories} today={today} grouped={false} />
-            ) : (
-              <p className="text-muted-foreground">Nothing logged yet. Tap + to add your first entry.</p>
-            )}
-          </CardContent>
-        </Card>
-
-        <div className="flex flex-col gap-6">
-          <TrackersCard />
-
-          {budget && budget.lines.length > 0 && (
+      <DashboardSections
+        sections={{
+          bills: <BillsCard overview={overview} />,
+          activity: (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg font-semibold">Recent transactions</CardTitle>
+                <CardAction>
+                  <Link href="/transactions" className={linkClass}>
+                    See all
+                  </Link>
+                </CardAction>
+              </CardHeader>
+              <CardContent>
+                {recent.length > 0 ? (
+                  <TransactionList transactions={recent} accounts={accounts} categories={categories} today={today} grouped={false} />
+                ) : (
+                  <p className="text-muted-foreground">Nothing logged yet. Tap + to add your first entry.</p>
+                )}
+              </CardContent>
+            </Card>
+          ),
+          trackers: <TrackersCard />,
+          budgets: budget && budget.lines.length > 0 && (
             <Card>
               <CardHeader>
                 <CardTitle className="text-lg font-semibold">Budgets</CardTitle>
@@ -301,37 +305,45 @@ function Dashboard({ overview }: { overview: Overview }) {
                 ))}
               </CardContent>
             </Card>
-          )}
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg font-semibold">Accounts</CardTitle>
-              <CardDescription>Balances right now</CardDescription>
-              <CardAction>
-                <Link href="/settings/accounts" className={linkClass}>
-                  Manage
-                </Link>
-              </CardAction>
-            </CardHeader>
-            <CardContent>
-              <ul className="divide-y">
-                {activeAccounts.map((a) => (
-                  <li key={a.id} className="flex items-center gap-3 py-2.5">
-                    <AccountIcon kind={a.kind} />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="font-medium">{a.name}</span>
-                      <span className="text-xs text-muted-foreground">{ACCOUNT_KIND_LABELS[a.kind]}</span>
-                    </span>
-                    <span className={`font-semibold tabular-nums ${a.balance < 0 ? "text-expense" : ""}`}>
-                      {formatPeso(a.balance)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+          ),
+          accounts: (
+            <Card className="min-w-0 @container/accounts">
+              <CardHeader>
+                <CardTitle className="text-lg font-semibold">Accounts</CardTitle>
+                <CardAction>
+                  <Link href="/settings/accounts" className={linkClass}>View accounts</Link>
+                </CardAction>
+              </CardHeader>
+              <CardContent>
+                {activeAccounts.length > 0 ? (
+                  <ul className="grid gap-2 @lg/accounts:grid-cols-2">
+                    {activeAccounts.map((account) => (
+                      <li key={account.id} className="min-w-0">
+                        <Link
+                          href={{ pathname: "/transactions", query: { account: account.id } }}
+                          className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-lg bg-muted/55 px-2.5 py-2 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary"
+                        >
+                          <DashboardAccountMark account={account} />
+                          <span className="flex min-w-0 flex-col">
+                            <span className="text-sm leading-tight font-medium [overflow-wrap:anywhere]">{account.name}</span>
+                            <span className="text-xs text-muted-foreground">{ACCOUNT_KIND_LABELS[account.kind]}</span>
+                          </span>
+                          <span className={`text-sm font-semibold tabular-nums ${account.balance < 0 ? "text-expense" : ""}`}>
+                            {formatPeso(account.balance)}
+                          </span>
+                          <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No active accounts.</p>
+                )}
+              </CardContent>
+            </Card>
+          ),
+        }}
+      />
     </>
   );
 }

@@ -1,9 +1,12 @@
+import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowDownRight,
   ArrowUpRight,
+  Banknote,
   Flame,
   Gauge,
+  Maximize2,
   Pencil,
   Target,
   TriangleAlert,
@@ -12,10 +15,18 @@ import { dayOfMonth, type DateString } from "@/lib/dates";
 import type { BudgetSummary } from "@/lib/finance/budget";
 import { formatPeso, formatSignedPeso } from "@/lib/money";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
-const statLabel =
-  "text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+const statLabel = "text-base font-semibold leading-tight text-foreground";
+const statAmount = "text-[clamp(1.125rem,2vw,1.5rem)] leading-tight font-bold tracking-tight tabular-nums [overflow-wrap:anywhere]";
 const pill =
   "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium";
 
@@ -32,7 +43,7 @@ function DailyBars({
   const max = Math.max(...days, 1);
   return (
     <div
-      className="flex h-8 items-end gap-px md:h-12 md:gap-[2px]"
+      className="flex h-20 items-end gap-0.5 sm:h-24"
       role="img"
       aria-label="Daily totals this month"
     >
@@ -100,10 +111,22 @@ function Change({
   );
 }
 
-/** Money in or out this month: total, change against last month to date, and a bar per day. */
+export function weeklyTotals(days: number[]) {
+  return Array.from({ length: Math.ceil(days.length / 7) }, (_, index) => {
+    const offset = index * 7;
+    return {
+      start: offset + 1,
+      end: Math.min(offset + 7, days.length),
+      total: days.slice(offset, offset + 7).reduce((sum, amount) => sum + amount, 0),
+    };
+  });
+}
+
 export function FlowStat({
   direction,
   days,
+  weeks,
+  peak,
   today,
   lastMonthToDate,
   lastMonthLabel,
@@ -111,39 +134,75 @@ export function FlowStat({
 }: {
   direction: "in" | "out";
   days: number[];
+  weeks: ReturnType<typeof weeklyTotals>;
+  peak: number;
   today: DateString;
   lastMonthToDate: number;
   lastMonthLabel: string;
   footer: React.ReactNode;
 }) {
   const { day } = dayOfMonth(today);
-  const total = days.reduce((sum, d) => sum + d, 0);
+  const [selected, setSelected] = useState<number>();
+  const total = weeks.reduce((sum, week) => sum + week.total, 0);
+  const label = direction === "in" ? "Money in" : "Money out";
+  const amount = formatSignedPeso(total, direction);
+  const amountColor = direction === "in" ? "text-income" : "text-expense";
+  const selection = weeks.find(week => week.start === selected);
   return (
-    <div className="flex h-full flex-col gap-2 md:gap-3">
-      <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-        <span className={cn(statLabel, "whitespace-nowrap")}>
-          {direction === "in" ? "In this month" : "Out this month"}
-        </span>
-        <Change
-          now={total}
-          before={lastMonthToDate}
-          beforeLabel={lastMonthLabel}
-          direction={direction}
-        />
-      </div>
-      <span
-        className={cn(
-          "text-lg font-bold tabular-nums md:text-2xl",
-          direction === "in" ? "text-income" : "text-expense",
-        )}
-      >
-        {formatSignedPeso(total, direction)}
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className={cn(statAmount, amountColor)}>
+        {amount}
       </span>
-      <DailyBars days={days} today={day} direction={direction} />
-      {/* Phones skip the footer to keep the dashboard on one screen */}
-      <div className="hidden text-sm text-muted-foreground md:block">
-        {footer}
+      <div className="flex gap-0.5" role="group" aria-label={`${label} by week`}>
+        {weeks.map(({ start, end, total }) => (
+          <button
+            key={start}
+            type="button"
+            aria-label={`${label}, days ${start} to ${end}, ${formatPeso(total)}`}
+            aria-pressed={selected === start}
+            onClick={() => setSelected(selected === start ? undefined : start)}
+            className="flex min-h-12 min-w-0 flex-1 flex-col items-center gap-1 rounded-sm text-[10px] whitespace-nowrap tabular-nums text-muted-foreground outline-ring hover:bg-accent focus-visible:outline-2 aria-pressed:bg-accent max-[374px]:text-[9px]"
+          >
+            <span className="relative flex h-9 w-full justify-center overflow-hidden border-b border-border">
+              <span
+                style={{ height: `${(total / peak) * 100}%` }}
+                className={cn("absolute bottom-0 w-2 rounded-t-sm", direction === "in" ? "bg-income" : "bg-expense")}
+              />
+            </span>
+            {start}–{end}
+          </button>
+        ))}
       </div>
+      <output className="text-xs text-muted-foreground empty:sr-only" aria-live="polite">
+        {selection && <>{selection.start}–{selection.end} · {formatPeso(selection.total)}</>}
+      </output>
+      <Dialog>
+        <DialogTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className="min-h-8 self-start px-1 text-muted-foreground"
+            aria-label={`Daily breakdown for ${label.toLowerCase()}`}
+          >
+            Daily breakdown <Maximize2 aria-hidden />
+          </Button>
+        </DialogTrigger>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader className="pr-8">
+            <DialogTitle>{label} · Daily breakdown</DialogTitle>
+            <DialogDescription>
+              <span className={cn("font-semibold tabular-nums", amountColor)}>{amount}</span> this month
+            </DialogDescription>
+          </DialogHeader>
+          <DailyBars days={days} today={day} direction={direction} />
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <Change now={total} before={lastMonthToDate} beforeLabel={lastMonthLabel} direction={direction} />
+            {footer}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -216,14 +275,13 @@ export function BudgetDial({
   // The pace tick crosses only the ring's band, so it never runs into the number in the middle
   const tickInner = pointOnArc(pace / 100, RADIUS - 5);
   const tickOuter = pointOnArc(pace / 100, RADIUS + 5);
-  // Three digits ("127%") need a smaller size to fit inside the ring
-  const percentText = `${Math.min(budget.percentUsed, 999)}%`;
+  const percentText = `${budget.percentUsed}%`;
 
   return (
-    <div className="flex h-full flex-col gap-3">
+    <div className="flex flex-col gap-2">
       {/* Title row carries the status badge: the column beside the dial is too narrow for it */}
       <div className="flex items-center justify-between gap-2">
-        <span className={statLabel}>Budget used</span>
+        <span className={statLabel}>Safe to spend</span>
         <span
           className={cn(pill, "shrink-0 whitespace-nowrap", status.className)}
         >
@@ -232,100 +290,84 @@ export function BudgetDial({
         </span>
       </div>
       <div className="flex items-center gap-4">
-        <div className="relative size-20 shrink-0 md:size-28">
-          <svg viewBox="0 0 100 100" className="size-full" aria-hidden>
-            <g
-              transform={`rotate(${START} 50 50)`}
-              fill="none"
-              strokeWidth="9"
-              strokeLinecap="round"
-            >
-              <circle
-                cx="50"
-                cy="50"
-                r={RADIUS}
-                pathLength={360}
-                strokeDasharray={`${SWEEP} 360`}
-                className="stroke-muted"
-              />
-              {fill > 0 && (
+        <div className="flex shrink-0 flex-col items-center">
+          <div className="relative size-16 shrink-0">
+            <svg viewBox="0 0 100 100" className="size-full" aria-hidden>
+              <g
+                transform={`rotate(${START} 50 50)`}
+                fill="none"
+                strokeWidth="9"
+                strokeLinecap="round"
+              >
                 <circle
                   cx="50"
                   cy="50"
                   r={RADIUS}
                   pathLength={360}
-                  strokeDasharray={`${(SWEEP * fill) / 100} 360`}
-                  className={cn(
-                    "transition-[stroke-dasharray] duration-700",
-                    over ? "stroke-expense" : "stroke-primary",
-                  )}
+                  strokeDasharray={`${SWEEP} 360`}
+                  className="stroke-muted"
                 />
+                {fill > 0 && (
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r={RADIUS}
+                    pathLength={360}
+                    strokeDasharray={`${(SWEEP * fill) / 100} 360`}
+                    className={cn(
+                      "motion-safe:transition-[stroke-dasharray] motion-safe:duration-300",
+                      over ? "stroke-expense" : "stroke-primary",
+                    )}
+                  />
+                )}
+              </g>
+              {/* Pace doesn't matter once the month's limit is gone */}
+              {!over && (
+                <line
+                  x1={tickInner.x}
+                  y1={tickInner.y}
+                  x2={tickOuter.x}
+                  y2={tickOuter.y}
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  className="stroke-foreground/70"
+                >
+                  <title>Even pace for today: {Math.round(pace)}%</title>
+                </line>
               )}
-            </g>
-            {/* Pace doesn't matter once the month's limit is gone */}
-            {!over && (
-              <line
-                x1={tickInner.x}
-                y1={tickInner.y}
-                x2={tickOuter.x}
-                y2={tickOuter.y}
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                className="stroke-foreground/70"
-              >
-                <title>Even pace for today: {Math.round(pace)}%</title>
-              </line>
-            )}
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span
-              className={cn(
-                "font-bold tabular-nums",
-                percentText.length > 3
-                  ? "text-base md:text-xl"
-                  : "text-xl md:text-2xl",
-              )}
-            >
-              {percentText}
-            </span>
-            <span className="-mt-1 text-[10px] uppercase tracking-wide text-muted-foreground">
-              used
-            </span>
+            </svg>
+            <Banknote className="absolute top-1/2 left-1/2 size-6 -translate-x-1/2 -translate-y-1/2 text-primary" aria-hidden />
           </div>
+          <span className="-mt-2 text-sm font-semibold tabular-nums" aria-label={`${percentText} of budget used`}>
+            {percentText}
+          </span>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span className="flex flex-col leading-tight tabular-nums">
-            <span
-              className={cn("text-base font-semibold", over && "text-expense")}
-            >
-              {formatPeso(budget.totalSpent, { whole: true })}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              of {formatPeso(budget.totalLimit, { whole: true })} · {daysLeft}{" "}
-              {daysLeft === 1 ? "day" : "days"} left
-            </span>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className={cn(statAmount, over && "text-expense")}>
+            {formatPeso(spendable, { whole: true })}
           </span>
-          {/* The way in to editing limits on phones: the bottom bar has no Budget tab */}
-          <Button asChild size="sm" variant="outline" className="self-start border-primary/40 text-primary hover:bg-primary/10 hover:text-primary">
-            <Link href="/budgets">
-              <Pencil /> Edit budget
-            </Link>
-          </Button>
+          <span className="text-xs text-muted-foreground">
+            {over ? `${formatPeso(-left, { whole: true })} over budget` : committed > 0 ? `After ${formatPeso(committed, { whole: true })} set aside for bills` : "Left this month"}
+          </span>
         </div>
       </div>
-      <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2 text-sm md:pt-3">
+      <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 border-t pt-2 text-xs">
         <span className="text-muted-foreground">
-          {over ? "Over by" : committed > 0 ? "Safe after bills" : "Safe to spend"}
+          <span className="font-semibold text-foreground">{formatPeso(budget.totalSpent, { whole: true })}</span>
+          {" of "}{formatPeso(budget.totalLimit, { whole: true })} spent
         </span>
-        <span
-          className={cn("font-semibold tabular-nums", over && "text-expense")}
-        >
-          {over
-            ? formatPeso(-left, { whole: true })
-            : `${formatPeso(Math.floor(spendable / daysLeft), { whole: true })} a day`}
-        </span>
+        {!over && (
+          <span className="font-semibold tabular-nums">
+            {formatPeso(Math.floor(spendable / daysLeft), { whole: true })} a day
+          </span>
+        )}
       </div>
+      <Button asChild size="sm" variant="outline" className="self-start border-primary/40 text-primary hover:bg-primary/10 hover:text-primary">
+        <Link href="/budgets">
+          <Pencil /> Edit budget
+        </Link>
+      </Button>
     </div>
   );
 }
