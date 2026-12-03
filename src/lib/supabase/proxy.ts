@@ -28,8 +28,8 @@ export async function updateSession(request: NextRequest) {
   const isLoggedIn = !!data?.claims;
   const { pathname } = request.nextUrl;
 
-  // Logged out: only the auth pages are reachable
-  if (!isLoggedIn && !publicPaths.some((p) => pathname.startsWith(p))) {
+  // Logged out: the landing page and other public paths are reachable
+  if (!isLoggedIn && pathname !== "/" && !publicPaths.some((p) => pathname.startsWith(p))) {
     // Invite links come back here after logging in or signing up
     const next = pathname.startsWith("/invite/") ? pathname : null;
     return redirectKeepingCookies(request, response, "/login", next);
@@ -37,7 +37,7 @@ export async function updateSession(request: NextRequest) {
 
   // Logged in: no reason to see login or signup again
   if (isLoggedIn && (pathname === "/login" || pathname === "/signup")) {
-    return redirectKeepingCookies(request, response, "/");
+    return redirectKeepingCookies(request, response, "/app");
   }
 
   return response;

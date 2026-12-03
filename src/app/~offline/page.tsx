@@ -15,7 +15,7 @@ export default function OfflinePage() {
           without a connection.
         </p>
       </div>
-      <Link href="/" className="font-medium text-primary underline underline-offset-4">
+      <Link href="/app" className="font-medium text-primary underline underline-offset-4">
         Go to the dashboard
       </Link>
     </main>

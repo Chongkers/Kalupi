@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { db, getMeta, setMeta } from "@/lib/local/db";
 import { cn } from "@/lib/utils";
 
 const labels = {
+  cashflow: "Cash flow",
   bills: "Upcoming bills",
   activity: "Recent transactions",
   trackers: "Trackers",
@@ -18,9 +19,30 @@ const labels = {
   accounts: "Accounts",
 };
 type Section = keyof typeof labels;
-type Layout = { order: Section[]; hidden: Section[] };
-const defaults: Layout = { order: ["bills", "activity", "trackers", "budgets", "accounts"], hidden: [] };
+const pairs = {
+  bills: { sections: ["bills", "budgets"], label: "Bills and Budgets" },
+  cashflow: { sections: ["cashflow", "trackers"], label: "Cash flow and Trackers" },
+} satisfies Record<string, { sections: Section[]; label: string }>;
+type Pair = keyof typeof pairs;
+const pairKeys: Pair[] = ["bills", "cashflow"];
+type Layout = { order: Section[]; mobileOrder?: Section[]; hidden: Section[]; paired: Record<Pair, boolean> };
+const defaults: Layout = {
+  order: ["cashflow", "bills", "activity", "trackers", "budgets", "accounts"],
+  hidden: [],
+  paired: { bills: true, cashflow: false },
+};
 const layoutKey = "dashboardLayout";
+const mobileQuery = "(width < 48rem)";
+
+function subscribeToMobile(change: () => void) {
+  const media = window.matchMedia(mobileQuery);
+  media.addEventListener("change", change);
+  return () => media.removeEventListener("change", change);
+}
+
+function useMobileLayout() {
+  return useSyncExternalStore(subscribeToMobile, () => window.matchMedia(mobileQuery).matches, () => false);
+}
 
 function isSection(value: unknown): value is Section {
   return typeof value === "string" && Object.hasOwn(labels, value);
@@ -28,22 +50,75 @@ function isSection(value: unknown): value is Section {
 
 async function readLayout(): Promise<Layout> {
   const saved = await getMeta<unknown>(layoutKey);
-  if (!saved || typeof saved !== "object" || !("order" in saved) || !("hidden" in saved)) return defaults;
-  const order = Array.isArray(saved.order) ? saved.order.filter(isSection) : [];
-  const hidden = Array.isArray(saved.hidden) ? saved.hidden.filter(isSection) : [];
-  return { order: [...new Set([...order, ...defaults.order])], hidden };
+  if (!saved || typeof saved !== "object") return defaults;
+  const order = "order" in saved && Array.isArray(saved.order) ? saved.order.filter(isSection) : [];
+  const hidden = "hidden" in saved && Array.isArray(saved.hidden) ? saved.hidden.filter(isSection) : [];
+  const paired = "paired" in saved ? saved.paired : null;
+  const mobileOrder = "mobileOrder" in saved && Array.isArray(saved.mobileOrder) ? saved.mobileOrder.filter(isSection) : null;
+  const completeOrder = (sections: Section[]) => [...new Set([...sections, ...defaults.order])];
+  return {
+    order: completeOrder(order.includes("cashflow") ? order : ["cashflow", ...order]),
+    mobileOrder: mobileOrder ? completeOrder(mobileOrder) : undefined,
+    hidden,
+    paired: {
+      bills: paired && typeof paired === "object" && "bills" in paired && typeof paired.bills === "boolean" ? paired.bills : defaults.paired.bills,
+      cashflow: paired && typeof paired === "object" && "cashflow" in paired && typeof paired.cashflow === "boolean" ? paired.cashflow : defaults.paired.cashflow,
+    },
+  };
 }
 
-export function DashboardSections({ sections }: { sections: Record<Section, ReactNode> }) {
-  const { order, hidden } = useLiveQuery(readLayout) ?? defaults;
+type Row =
+  | { kind: "section"; key: Section; sections: [Section] }
+  | { kind: "pair"; key: Pair; sections: Section[] };
+
+function layoutRows(layout: Layout, mobile: boolean): Row[] {
+  const rows: Row[] = [];
+  const paired = new Set<Pair>();
+  const order = mobile ? layout.mobileOrder ?? layout.order : layout.order;
+  for (const section of order) {
+    if (!mobile && section === "cashflow") continue;
+    const pair = mobile && pairKeys.find(key => layout.paired[key] && pairs[key].sections.some(member => member === section));
+    if (!pair) {
+      rows.push({ kind: "section", key: section, sections: [section] });
+    } else if (!paired.has(pair)) {
+      paired.add(pair);
+      rows.push({ kind: "pair", key: pair, sections: order.filter(member => pairs[pair].sections.some(item => item === member)) });
+    }
+  }
+  return rows;
+}
+
+export function DashboardSections({
+  sections,
+  mobileSummaries,
+}: {
+  sections: Record<Section, ReactNode>;
+  mobileSummaries: Record<"bills" | "budgets" | "cashflow" | "trackers", ReactNode>;
+}) {
+  const layout = useLiveQuery(readLayout) ?? defaults;
+  const mobile = useMobileLayout();
 
   return (
     <section aria-label="Dashboard sections" className="flex flex-col gap-4 lg:block lg:columns-2">
-      {order.filter(section => !hidden.includes(section)).map(section => (
-        <div key={section} className="min-w-0 empty:hidden lg:mb-4 lg:break-inside-avoid">
-          {sections[section]}
-        </div>
-      ))}
+      {layoutRows(layout, mobile).map(row => {
+        const visible = row.sections.filter(section => !layout.hidden.includes(section));
+        if (!visible.length) return null;
+        return (
+          <div
+            key={row.key}
+            className={cn("min-w-0 empty:hidden lg:mb-4 lg:break-inside-avoid",
+              visible.length === 2 ? "grid grid-cols-2 gap-3" : mobile && "[&>a]:aspect-auto [&>a]:min-h-32")}
+          >
+            {visible.map(section => (
+              <Fragment key={section}>
+                {mobile && (section === "bills" || section === "budgets" || (row.kind === "pair" && (section === "trackers" || (section === "cashflow" && visible.length === 2))))
+                  ? mobileSummaries[section]
+                  : sections[section]}
+              </Fragment>
+            ))}
+          </div>
+        );
+      })}
     </section>
   );
 }
@@ -93,11 +168,13 @@ export function DashboardSectionCard({
 }
 
 type Gesture = { pointer: number; from: number; to: number; startY: number };
-type Drag = { from: number; to: number; delta: number; height: number; slot: number };
+type Drag = { from: number; to: number; delta: number; height: number; slot: number; shift: number };
 
 export function DashboardSectionEditor() {
   const layout = useLiveQuery(readLayout);
-  const { order, hidden } = layout ?? defaults;
+  const mobile = useMobileLayout();
+  const rows = layoutRows(layout ?? defaults, mobile);
+  const { hidden, paired } = layout ?? defaults;
   const [drag, setDrag] = useState<Drag | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const gesture = useRef<Gesture | null>(null);
@@ -120,14 +197,38 @@ export function DashboardSectionEditor() {
   }
 
   function move(from: number, to: number) {
-    const section = order[from];
-    if (!section || from === to || to < 0 || to >= order.length) return;
+    const row = rows[from];
+    const target = rows[to];
+    if (!row || !target || from === to) return;
     save(current => {
-      const next = current.order.filter(item => item !== section);
-      next.splice(to, 0, section);
-      return { ...current, order: next };
+      const currentRows = layoutRows(current, mobile);
+      const targetIndex = currentRows.findIndex(item => item.kind === target.kind && item.key === target.key);
+      if (targetIndex < 0) return current;
+      const anchor = currentRows[targetIndex + (to > from ? 1 : 0)]?.sections[0];
+      const order = mobile ? current.mobileOrder ?? current.order : current.order;
+      const next = order.filter(section => !row.sections.includes(section));
+      const insertAt = anchor ? next.indexOf(anchor) : next.length;
+      if (insertAt < 0) return current;
+      next.splice(insertAt, 0, ...row.sections);
+      return mobile ? { ...current, mobileOrder: next } : { ...current, order: next };
     });
-    setAnnouncement(`${labels[section]} moved to position ${to + 1}.`);
+    setAnnouncement(`${row.kind === "pair" ? pairs[row.key].label : labels[row.key]} moved to position ${to + 1}.`);
+  }
+
+  function toggleVisibility(section: Section, checked: boolean) {
+    save(current => ({
+      ...current,
+      hidden: checked ? current.hidden.filter(item => item !== section) : [...new Set([...current.hidden, section])],
+    }));
+  }
+
+  function swapPair(pair: Pair) {
+    const [first, second] = pairs[pair].sections;
+    save(current => ({
+      ...current,
+      mobileOrder: (current.mobileOrder ?? current.order).map(section => section === first ? second : section === second ? first : section),
+    }));
+    setAnnouncement(`${pairs[pair].label} swapped.`);
   }
 
   function start(event: PointerEvent<HTMLSpanElement>, from: number) {
@@ -142,6 +243,7 @@ export function DashboardSectionEditor() {
     if (!active || active.pointer !== event.pointerId || !container) return;
     const rows = Array.from(container.querySelectorAll<HTMLElement>("[data-layout-section]"));
     const row = rows[active.from];
+    if (!row) return;
     const delta = event.clientY - active.startY;
     if (!drag && Math.abs(delta) < 5) return;
     const center = row.offsetTop + row.offsetHeight / 2 + delta;
@@ -155,6 +257,7 @@ export function DashboardSectionEditor() {
       height,
       delta: Math.max(-row.offsetTop, Math.min(delta, container.clientHeight - height - row.offsetTop)),
       slot: target.offsetTop + (to > active.from ? target.offsetHeight - height : 0),
+      shift: height + Number.parseFloat(getComputedStyle(container).rowGap),
     });
   }
 
@@ -171,19 +274,39 @@ export function DashboardSectionEditor() {
   return (
     <div id="dashboard-section-editor" className="flex flex-col gap-3">
       <span className="sr-only" role="status">{announcement}</span>
+      {mobile && (
+        <fieldset className="grid gap-1">
+          <legend className="text-sm font-semibold">Keep in one row</legend>
+          {pairKeys.map(pair => (
+            <label key={pair} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={paired[pair]}
+                className="size-4 shrink-0 accent-primary"
+                onChange={event => {
+                  const checked = event.currentTarget.checked;
+                  save(current => ({ ...current, paired: { ...current.paired, [pair]: checked } }));
+                }}
+              />
+              {pairs[pair].label}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <ol ref={list} role="list" className="relative grid gap-1.5">
-        {order.map((section, index) => {
+        {rows.map((row, index) => {
+          const title = row.kind === "pair" ? pairs[row.key].label : labels[row.key];
           const moving = drag?.from === index;
           const displacement = drag
             ? index === drag.from ? `${drag.delta}px`
-              : index >= drag.to && index < drag.from ? `calc(${drag.height}px + 0.375rem)`
-              : index <= drag.to && index > drag.from ? `calc(-${drag.height}px - 0.375rem)`
+              : index >= drag.to && index < drag.from ? `${drag.shift}px`
+              : index <= drag.to && index > drag.from ? `${-drag.shift}px`
               : undefined
             : undefined;
           return (
             <li
-              key={section}
-              data-layout-section={section}
+              key={row.key}
+              data-layout-section={row.key}
               style={displacement ? { translate: `0 ${displacement}` } : undefined}
               className={cn("relative grid min-h-13 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center rounded-lg bg-muted px-0.5", moving && "z-10 shadow-lg")}
             >
@@ -198,25 +321,28 @@ export function DashboardSectionEditor() {
               >
                 <GripVertical className="size-4" />
               </span>
-              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
-                <input
-                  type="checkbox"
-                  checked={!hidden.includes(section)}
-                  className="size-4 shrink-0 accent-primary"
-                  onChange={(event) => {
-                    const checked = event.currentTarget.checked;
-                    save(current => ({
-                      ...current,
-                      hidden: checked ? current.hidden.filter(item => item !== section) : [...current.hidden, section],
-                    }));
-                  }}
-                />
-                {labels[section]}
-              </label>
-              <Button size="icon" variant="ghost" className="size-11 aria-disabled:opacity-40" aria-label={`Move ${labels[section]} up`} aria-disabled={index === 0} onClick={() => move(index, index - 1)}>
+              <div className={cn("min-w-0", row.kind === "pair" && "py-1")}>
+                {row.sections.map(section => (
+                  <label key={section} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      checked={!hidden.includes(section)}
+                      className="size-4 shrink-0 accent-primary"
+                      onChange={event => toggleVisibility(section, event.currentTarget.checked)}
+                    />
+                    {labels[section]}
+                  </label>
+                ))}
+                {row.kind === "pair" && (
+                  <Button type="button" variant="ghost" className="min-h-11 px-2 text-xs" onClick={() => swapPair(row.key)} aria-label={`Swap ${title}`}>
+                    Swap cards
+                  </Button>
+                )}
+              </div>
+              <Button size="icon" variant="ghost" className="size-11 aria-disabled:opacity-40" aria-label={`Move ${title} up`} aria-disabled={index === 0} onClick={() => move(index, index - 1)}>
                 <ChevronUp />
               </Button>
-              <Button size="icon" variant="ghost" className="size-11 aria-disabled:opacity-40" aria-label={`Move ${labels[section]} down`} aria-disabled={index === order.length - 1} onClick={() => move(index, index + 1)}>
+              <Button size="icon" variant="ghost" className="size-11 aria-disabled:opacity-40" aria-label={`Move ${title} down`} aria-disabled={index === rows.length - 1} onClick={() => move(index, index + 1)}>
                 <ChevronDown />
               </Button>
             </li>

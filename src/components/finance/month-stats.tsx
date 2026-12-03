@@ -1,3 +1,5 @@
+"use client";
+
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -154,6 +156,18 @@ export function FlowStat({
       <span className={cn(statAmount, amountColor)}>
         {amount}
       </span>
+      <div aria-hidden="true" className="mt-auto flex h-9 items-end justify-around border-b border-border">
+        {weeks.map(({ start, total }) => (
+          <span
+            key={start}
+            className={cn(
+              "w-2 max-w-[12%] rounded-t-sm",
+              total === 0 ? "bg-muted-foreground/25" : direction === "in" ? "bg-income" : "bg-expense",
+            )}
+            style={{ height: total === 0 ? 2 : `${(total / peak) * 100}%` }}
+          />
+        ))}
+      </div>
       <Dialog>
         <DialogTrigger asChild>
           <Button
@@ -245,11 +259,13 @@ export function BudgetDial({
   budget,
   today,
   committed = 0,
+  showEdit = true,
 }: {
   budget: BudgetSummary;
   today: DateString;
   /** Bills still to pay this month (v1.0.4): kept out of "Safe to spend" */
   committed?: number;
+  showEdit?: boolean;
 }) {
   const { day, of } = dayOfMonth(today);
   const daysLeft = of - day + 1; // today counts
@@ -338,7 +354,7 @@ export function BudgetDial({
                   strokeLinecap="round"
                   className="stroke-foreground/70"
                 >
-                  <title>Even pace for today: {Math.round(pace)}%</title>
+                  <title>{`Even pace for today: ${Math.round(pace)}%`}</title>
                 </line>
               )}
             </svg>
@@ -369,11 +385,13 @@ export function BudgetDial({
           </span>
         )}
       </div>
-      <Button asChild size="sm" variant="outline" className="self-start border-primary/40 text-primary hover:bg-primary/10 hover:text-primary">
-        <Link href="/budgets">
-          <Pencil /> Edit budget
-        </Link>
-      </Button>
+      {showEdit && (
+        <Button asChild size="sm" variant="outline" className="self-start border-primary/40 text-primary hover:bg-primary/10 hover:text-primary">
+          <Link href="/budgets">
+            <Pencil /> Edit budget
+          </Link>
+        </Button>
+      )}
     </div>
   );
 }

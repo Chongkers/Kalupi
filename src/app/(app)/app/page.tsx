@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { AddEntryLink } from "@/components/finance/add-entry";
-import { ChevronRight, HandCoins, Plus, Wallet } from "lucide-react";
+import { ArrowDownUp, ChartPie, ChevronRight, HandCoins, Plus, ReceiptText, Wallet, Target, type LucideIcon } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { SetupDialog } from "@/components/setup/setup-dialog";
 import { BudgetBar } from "@/components/finance/budget-bar";
+import { CategoryIcon } from "@/components/finance/category-icon";
 import { DashboardSectionCard, DashboardSections } from "@/components/finance/dashboard-sections";
 import { DashboardAccountMark } from "@/components/finance/dashboard-account-mark";
 import { QuickAdd } from "@/components/finance/quick-add";
+import { WhatsNewDialog } from "@/components/finance/whats-new-dialog";
 import { BillDueRow, PayBillDialog } from "@/components/bills/bill-due";
 import { ProgressRing } from "@/components/trackers/progress-ring";
 import { BudgetDial, FlowStat, noSpendStreak, StreakPill, weeklyTotals } from "@/components/finance/month-stats";
@@ -18,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { addMonths, dayOfMonth, formatMonth, monthStart } from "@/lib/dates";
+import { addMonths, dayOfMonth, formatDay, formatMonth, monthStart } from "@/lib/dates";
 import { dailyTotals, groupByDay, inAndOut } from "@/lib/finance/list";
 import { needsConfirming, unpaidTotal, type BillDue } from "@/lib/finance/bills";
 import { ACCOUNT_KIND_LABELS } from "@/lib/finance/types";
@@ -28,6 +30,29 @@ import { formatPeso, formatSignedPeso } from "@/lib/money";
 
 const statLabel = "text-base font-semibold leading-tight text-foreground";
 const linkClass = "text-sm font-medium text-primary underline underline-offset-4";
+
+function DashboardSummaryTile({ href, title, icon: Icon, value, detail, preview }: {
+  href: "/budgets" | "/bills" | "/trackers";
+  title: string;
+  icon: LucideIcon;
+  value: string;
+  detail?: string;
+  preview?: ReactNode;
+}) {
+  return (
+    <Link href={href} className="flex aspect-square min-w-0 flex-col justify-between gap-2 rounded-xl bg-card p-3 text-card-foreground ring-1 ring-foreground/10 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <span className="flex items-center gap-1.5 text-sm font-semibold">
+        <Icon aria-hidden="true" className="size-4 shrink-0 text-primary" />
+        {title}
+      </span>
+      {preview}
+      <span className="flex flex-col gap-1">
+        <span className="text-base leading-tight font-semibold tabular-nums wrap-anywhere">{value}</span>
+        {detail && <span className="text-xs leading-tight text-muted-foreground">{detail}</span>}
+      </span>
+    </Link>
+  );
+}
 
 function MonthLine({ today }: { today: string }) {
   const { day, of } = dayOfMonth(today);
@@ -87,6 +112,30 @@ function BillsCard({ overview }: { overview: Overview }) {
   );
 }
 
+function TrackersSummaryTile() {
+  const data = useTrackers();
+  const active = data?.trackers.filter(tracker => !tracker.archived) ?? [];
+  const first = active[0];
+  return (
+    <DashboardSummaryTile
+      href="/trackers"
+      title="Trackers"
+      icon={Target}
+      value={active.length ? `${active.length} active` : "View trackers"}
+      preview={first && (
+        <span className="flex min-w-0 items-center gap-2 text-xs">
+          {first.kind === "split" ? (
+            <HandCoins aria-hidden="true" className="size-5 shrink-0 text-primary" />
+          ) : (
+            <ProgressRing percent={(first.total / first.target_amount) * 100} size="size-8" compact />
+          )}
+          <span className="truncate font-medium">{first.name}</span>
+        </span>
+      )}
+    />
+  );
+}
+
 function TrackersCard() {
   const data = useTrackers();
   const active = data?.trackers.filter((t) => !t.archived) ?? [];
@@ -134,6 +183,13 @@ function Dashboard({ overview }: { overview: Overview }) {
   const { moneyIn, moneyOut } = inAndOut(monthSpending, overview.openingBalanceId);
   // Bills still to pay this month (and last month's unconfirmed ones)
   const billsLeft = unpaidTotal(overview.billDues);
+  const billsToConfirm = needsConfirming(overview.billDues).length;
+  const hasBills = overview.bills.some((bill) => !bill.archived_at);
+  const nextBill = overview.billDues.find((due) => due.status !== "paid" && due.status !== "skipped");
+  const budgetCategory = budget?.lines.find((line) => line.limit > 0);
+  const budgetPreviewPercent = budgetCategory
+    ? Math.round((budgetCategory.spent / budgetCategory.limit) * 100)
+    : budget?.percentUsed ?? 0;
   // Optionally counts settle-ups as if everyone had paid: + what friends owe you, − what you owe them
   const { owedToYou, youOwe } = overview.owed;
   const hasOwed = owedToYou > 0 || youOwe > 0;
@@ -159,6 +215,41 @@ function Dashboard({ overview }: { overview: Overview }) {
 
   const recent = groupByDay(overview.transactions).flatMap((g) => g.items).slice(0, 5);
   const activeAccounts = accounts.filter((a) => !a.archived);
+
+  const cashFlow = (
+    <Card className="min-w-0 gap-2">
+      <CardHeader><CardTitle className={statLabel}>Cash flow</CardTitle></CardHeader>
+      <CardContent className="grid min-w-0 grid-cols-2 gap-3 md:gap-4">
+        <FlowStat
+          direction="in"
+          days={inDays}
+          weeks={incomeWeeks}
+          peak={peak}
+          today={today}
+          lastMonthToDate={prev.moneyIn}
+          lastMonthLabel={prevLabel}
+          footer={incomeCount > 0 ? `Money came in on ${incomeCount} ${incomeCount === 1 ? "day" : "days"}` : "No income logged yet"}
+        />
+        <FlowStat
+          direction="out"
+          days={outDays}
+          weeks={expenseWeeks}
+          peak={peak}
+          today={today}
+          lastMonthToDate={prev.moneyOut}
+          lastMonthLabel={prevLabel}
+          footer={
+            <span className="flex flex-wrap items-center gap-2">
+              <StreakPill days={noSpendStreak(outDays, day)} />
+              <span>
+                {expenseCount} {expenseCount === 1 ? "expense" : "expenses"}
+              </span>
+            </span>
+          }
+        />
+      </CardContent>
+    </Card>
+  );
 
   return (
     <>
@@ -228,42 +319,86 @@ function Dashboard({ overview }: { overview: Overview }) {
             )}
           </CardContent>
         </Card>
-        <Card className="min-w-0 gap-2 sm:col-span-2 xl:col-span-1">
-          <CardHeader><CardTitle className={statLabel}>Cash flow</CardTitle></CardHeader>
-          <CardContent className="grid min-w-0 grid-cols-2 gap-3 md:gap-4">
-            <FlowStat
-              direction="in"
-              days={inDays}
-              weeks={incomeWeeks}
-              peak={peak}
-              today={today}
-              lastMonthToDate={prev.moneyIn}
-              lastMonthLabel={prevLabel}
-              footer={incomeCount > 0 ? `Money came in on ${incomeCount} ${incomeCount === 1 ? "day" : "days"}` : "No income logged yet"}
-            />
-            <FlowStat
-              direction="out"
-              days={outDays}
-              weeks={expenseWeeks}
-              peak={peak}
-              today={today}
-              lastMonthToDate={prev.moneyOut}
-              lastMonthLabel={prevLabel}
-              footer={
-                <span className="flex flex-wrap items-center gap-2">
-                  <StreakPill days={noSpendStreak(outDays, day)} />
-                  <span>
-                    {expenseCount} {expenseCount === 1 ? "expense" : "expenses"}
-                  </span>
-                </span>
-              }
-            />
-          </CardContent>
-        </Card>
+        <div className="hidden md:col-span-2 md:grid xl:col-span-1">{cashFlow}</div>
       </div>
 
       <DashboardSections
+        mobileSummaries={{
+          cashflow: (
+            <Card className="flex aspect-square min-w-0 flex-col justify-between gap-2 p-3">
+              <span className="flex items-center gap-1.5 text-sm font-semibold">
+                <ArrowDownUp aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                Cash flow
+              </span>
+              <dl className="grid gap-2 text-xs">
+                <div>
+                  <dt className="text-muted-foreground">Money in</dt>
+                  <dd className="font-semibold tabular-nums wrap-anywhere text-income">{formatPeso(moneyIn)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Money out</dt>
+                  <dd className="font-semibold tabular-nums wrap-anywhere text-expense">{formatPeso(moneyOut)}</dd>
+                </div>
+              </dl>
+            </Card>
+          ),
+          trackers: <TrackersSummaryTile />,
+
+          budgets: (
+            <DashboardSummaryTile
+              href="/budgets"
+              title="Budgets"
+              icon={ChartPie}
+              value={budget && budget.totalLimit > 0 ? `${budget.percentUsed}% used` : "Set a budget"}
+              detail={budget && budget.totalLimit > 0 ? `of ${formatPeso(budget.totalLimit, { whole: true })}` : undefined}
+              preview={budget && budget.totalLimit > 0 && (
+                <span className="flex min-w-0 flex-col gap-1.5">
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium">
+                    {budgetCategory && (
+                      <CategoryIcon
+                        category={categories.find((category) => category.id === budgetCategory.categoryId) ?? budgetCategory}
+                        size="xs"
+                      />
+                    )}
+                    <span className="truncate">{budgetCategory?.name ?? "Monthly budget"}</span>
+                    {budgetCategory && <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">{budgetPreviewPercent}%</span>}
+                  </span>
+                  <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-muted">
+                    <span
+                      className={`block h-full rounded-full ${budgetPreviewPercent > 100 ? "bg-expense" : "bg-primary"}`}
+                      style={{ width: `${Math.min(100, Math.max(0, budgetPreviewPercent))}%` }}
+                    />
+                  </span>
+                </span>
+              )}
+            />
+          ),
+          bills: (
+            <DashboardSummaryTile
+              href="/bills"
+              title="Bills"
+              icon={ReceiptText}
+              value={!hasBills ? "Add a bill" : billsLeft > 0 ? formatPeso(billsLeft) : "All paid"}
+              detail={billsToConfirm > 0 ? `${billsToConfirm} due or overdue` : billsLeft > 0 ? "Left to pay" : undefined}
+              preview={nextBill && (
+                <span className="flex min-w-0 items-center gap-2">
+                  <CategoryIcon
+                    category={categories.find((category) => category.id === nextBill.bill.category_id) ?? nextBill.bill}
+                    size="sm"
+                  />
+                  <span className="flex min-w-0 flex-col gap-0.5 text-xs leading-tight">
+                    <span className="truncate font-medium">{nextBill.bill.name}</span>
+                    <span className={nextBill.status === "overdue" ? "text-expense" : "text-muted-foreground"}>
+                      {nextBill.status === "overdue" ? "Overdue" : nextBill.status === "due" ? "Due today" : formatDay(nextBill.dueOn, today)}
+                    </span>
+                  </span>
+                </span>
+              )}
+            />
+          ),
+        }}
         sections={{
+          cashflow: cashFlow,
           bills: <BillsCard overview={overview} />,
           activity: (
             <DashboardSectionCard
@@ -365,6 +500,7 @@ export default function DashboardPage() {
         </Button>
       </PageHeader>
       {overview ? <Dashboard overview={overview} /> : <DashboardSkeleton />}
+      {overview && !needsSetup && <WhatsNewDialog />}
     </>
   );
 

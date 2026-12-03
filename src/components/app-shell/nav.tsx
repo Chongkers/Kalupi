@@ -8,7 +8,7 @@ import { AddEntryLink } from "@/components/finance/add-entry";
 import { cn } from "@/lib/utils";
 
 const sidebarItems = [
-  { href: "/", label: "Dashboard", icon: House },
+  { href: "/app", label: "Dashboard", icon: House },
   { href: "/transactions", label: "Transactions", icon: List },
   { href: "/budgets", label: "Budget", icon: ChartPie },
   { href: "/bills", label: "Bills", icon: ReceiptText },
@@ -19,7 +19,7 @@ const sidebarItems = [
 
 // Roadmap Phase 2: Dashboard · Transactions · Trackers · History
 const bottomItems = [
-  { href: "/", label: "Dashboard", icon: House },
+  { href: "/app", label: "Dashboard", icon: House },
   { href: "/transactions", label: "Transactions", icon: List },
   { href: "/trackers", label: "Trackers", icon: Goal },
   { href: "/history", label: "History", icon: CalendarDays },
@@ -30,7 +30,7 @@ const noneActive: IsActive = () => false;
 
 function useIsActive(): IsActive {
   const pathname = usePathname();
-  return (href) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  return (href) => (href === "/app" ? pathname === "/app" : pathname.startsWith(href));
 }
 
 // The current URL is only known at request time on dynamic routes like /transactions/[id],
@@ -98,19 +98,22 @@ function BottomLinks({ isActive }: { isActive: IsActive }) {
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden print:hidden">
       <div className="mx-auto flex max-w-md items-center px-2">
         {left.map(tab)}
-        {/* Bell-shaped add button: the same height as the bar, flaring out at the bottom and
-            running down through the safe area to the very bottom of the screen */}
-        <div className="relative flex-1 self-stretch">
+        <div className="relative min-w-14 flex-1 self-stretch">
           <AddEntryLink
             aria-label="Add entry"
-            className="group absolute bottom-[calc(-1*env(safe-area-inset-bottom))] left-1/2 flex w-30 -translate-x-1/2 flex-col text-primary-foreground transition-transform active:scale-95"
+            className="group pointer-events-none absolute -top-3 bottom-0 left-1/2 z-10 flex w-14 -translate-x-1/2 flex-col items-center rounded-full pt-4 text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:text-background"
           >
-            <svg viewBox="0 0 120 56" className="block h-14 w-30 fill-primary" aria-hidden>
-              <path d="M0 56C20 56 26 53 31 39C36 25 44 4 60 4C76 4 84 25 89 39C94 53 100 56 120 56Z" />
+            <svg
+              viewBox="0 0 114 68"
+              aria-hidden="true"
+              className="absolute inset-y-0 left-1/2 h-full w-[7.125rem] -translate-x-1/2 fill-primary"
+            >
+              <path
+                className="pointer-events-auto"
+                d="M29 28A28 28 0 0 1 85 28C85 49 94 68 114 68H0C20 68 29 49 29 28Z"
+              />
             </svg>
-            {/* Fills the safe area under the bell on phones with a home indicator */}
-            <span className="h-[env(safe-area-inset-bottom)] w-full bg-primary" />
-            <PhilippinePeso className="absolute top-4 left-1/2 size-6 -translate-x-1/2" />
+            <PhilippinePeso aria-hidden="true" className="relative size-5 motion-safe:transition-transform motion-safe:group-active:scale-95" />
           </AddEntryLink>
         </div>
         {right.map(tab)}

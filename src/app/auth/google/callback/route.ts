@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const next = safeNext(params.get("next"));
   const loginParams = new URLSearchParams({ notice: "google-sign-in-failed" });
-  if (next !== "/") loginParams.set("next", next);
+  if (next !== "/app") loginParams.set("next", next);
   const login = `/login?${loginParams}`;
 
   const code = params.get("code");

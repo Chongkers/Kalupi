@@ -12,7 +12,7 @@ export async function signInWithGoogle(formData: FormData) {
   }
 
   const callback = new URL("/auth/google/callback", await siteOrigin());
-  if (next !== "/") callback.searchParams.set("next", next);
+  if (next !== "/app") callback.searchParams.set("next", next);
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({

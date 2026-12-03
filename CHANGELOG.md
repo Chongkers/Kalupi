@@ -1,5 +1,10 @@
 # Kalupi patch notes
 
+## 1.0.6
+
+### New
+- **Calculator in Add entry.** Tap the calculator icon beside Presets to work out an expense, income, or transfer. Tap **Use amount** to fill the amount field.
+
 ## 1.0.3 · October 26, 2026
 
 ### New
