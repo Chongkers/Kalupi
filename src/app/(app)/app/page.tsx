@@ -14,7 +14,7 @@ import { QuickAdd } from "@/components/finance/quick-add";
 import { WhatsNewDialog } from "@/components/finance/whats-new-dialog";
 import { BillDueRow, PayBillDialog } from "@/components/bills/bill-due";
 import { ProgressRing } from "@/components/trackers/progress-ring";
-import { BudgetDial, FlowStat, noSpendStreak, StreakPill, weeklyTotals } from "@/components/finance/month-stats";
+import { BudgetDial, CashFlowWeekBars, FlowStat, noSpendStreak, StreakPill, weeklyTotals } from "@/components/finance/month-stats";
 import { TransactionList } from "@/components/finance/transaction-list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -325,19 +325,25 @@ function Dashboard({ overview }: { overview: Overview }) {
       <DashboardSections
         mobileSummaries={{
           cashflow: (
-            <Card className="flex aspect-square min-w-0 flex-col justify-between gap-2 p-3">
+            <Card className="flex aspect-square min-w-0 flex-col justify-between gap-2 overflow-visible p-3">
               <span className="flex items-center gap-1.5 text-sm font-semibold">
                 <ArrowDownUp aria-hidden="true" className="size-4 shrink-0 text-primary" />
                 Cash flow
               </span>
               <dl className="grid gap-2 text-xs">
-                <div>
+                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-1 gap-y-1">
                   <dt className="text-muted-foreground">Money in</dt>
-                  <dd className="font-semibold tabular-nums wrap-anywhere text-income">{formatPeso(moneyIn)}</dd>
+                  <dd className="min-w-0 text-right font-semibold tabular-nums wrap-anywhere text-income">{formatPeso(moneyIn)}</dd>
+                  <dd className="col-span-2">
+                    <CashFlowWeekBars direction="in" weeks={incomeWeeks} peak={peak} compact />
+                  </dd>
                 </div>
-                <div>
+                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-1 gap-y-1">
                   <dt className="text-muted-foreground">Money out</dt>
-                  <dd className="font-semibold tabular-nums wrap-anywhere text-expense">{formatPeso(moneyOut)}</dd>
+                  <dd className="min-w-0 text-right font-semibold tabular-nums wrap-anywhere text-expense">{formatPeso(moneyOut)}</dd>
+                  <dd className="col-span-2">
+                    <CashFlowWeekBars direction="out" weeks={expenseWeeks} peak={peak} compact />
+                  </dd>
                 </div>
               </dl>
             </Card>

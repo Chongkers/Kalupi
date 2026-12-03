@@ -124,6 +124,32 @@ export function weeklyTotals(days: number[]) {
   });
 }
 
+export function CashFlowWeekBars({
+  direction,
+  weeks,
+  peak,
+  compact = false,
+}: {
+  direction: "in" | "out";
+  weeks: ReturnType<typeof weeklyTotals>;
+  peak: number;
+  compact?: boolean;
+}) {
+  const color = direction === "in" ? "bg-income" : "bg-expense";
+
+  return (
+    <div aria-hidden="true" className={cn("flex items-end justify-around border-b border-border", compact ? "h-4" : "mt-auto h-9")}>
+      {weeks.map(({ start, total }) => (
+        <span
+          key={start}
+          className={cn("w-2 max-w-[12%] rounded-t-sm", total === 0 ? "bg-muted-foreground/25" : color)}
+          style={{ height: total === 0 ? 2 : `${(total / peak) * 100}%` }}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function FlowStat({
   direction,
   days,
@@ -156,18 +182,7 @@ export function FlowStat({
       <span className={cn(statAmount, amountColor)}>
         {amount}
       </span>
-      <div aria-hidden="true" className="mt-auto flex h-9 items-end justify-around border-b border-border">
-        {weeks.map(({ start, total }) => (
-          <span
-            key={start}
-            className={cn(
-              "w-2 max-w-[12%] rounded-t-sm",
-              total === 0 ? "bg-muted-foreground/25" : direction === "in" ? "bg-income" : "bg-expense",
-            )}
-            style={{ height: total === 0 ? 2 : `${(total / peak) * 100}%` }}
-          />
-        ))}
-      </div>
+      <CashFlowWeekBars direction={direction} weeks={weeks} peak={peak} />
       <Dialog>
         <DialogTrigger asChild>
           <Button
