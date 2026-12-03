@@ -16,6 +16,10 @@ Personal budget and savings tracker for two users. Next.js (App Router) + TypeSc
 
 Newest first. Each version that changes the database has a migration in [supabase/migrations/](supabase/migrations/); run it in the Supabase SQL Editor before deploying that version.
 
+### 1.0.6
+
+No migration. See the [1.0.6 patch notes](CHANGELOG.md#106) for the calculator, dashboard layout, and Quick Add updates.
+
 ### 1.0.5
 
 No migration.

@@ -138,7 +138,7 @@ export function CashFlowWeekBars({
   const color = direction === "in" ? "bg-income" : "bg-expense";
 
   return (
-    <div aria-hidden="true" className={cn("flex items-end justify-around border-b border-border", compact ? "h-4" : "mt-auto h-9")}>
+    <div aria-hidden="true" className={cn("flex items-end justify-around border-b border-border", compact ? "h-2.5" : "mt-auto h-9")}>
       {weeks.map(({ start, total }) => (
         <span
           key={start}
@@ -159,6 +159,7 @@ export function FlowStat({
   lastMonthToDate,
   lastMonthLabel,
   footer,
+  compact = false,
 }: {
   direction: "in" | "out";
   days: number[];
@@ -168,6 +169,7 @@ export function FlowStat({
   lastMonthToDate: number;
   lastMonthLabel: string;
   footer: React.ReactNode;
+  compact?: boolean;
 }) {
   const { day } = dayOfMonth(today);
   const [selected, setSelected] = useState<number>();
@@ -177,22 +179,27 @@ export function FlowStat({
   const amountColor = direction === "in" ? "text-income" : "text-expense";
   const selection = weeks.find(week => week.start === selected);
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <span className={cn(statAmount, amountColor)}>
+    <div className={cn("min-w-0", compact ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1" : "flex flex-col gap-1.5")}>
+      <span className={cn("text-muted-foreground", compact ? "text-xs leading-3.5" : "text-sm")}>{label}</span>
+      <span className={cn(compact ? "col-start-1 row-start-2 text-sm leading-4 font-semibold tabular-nums wrap-anywhere" : statAmount, amountColor)}>
         {amount}
       </span>
-      <CashFlowWeekBars direction={direction} weeks={weeks} peak={peak} />
+      <div className={compact ? "col-span-2 row-start-3" : "mt-auto"}>
+        <CashFlowWeekBars direction={direction} weeks={weeks} peak={peak} compact={compact} />
+      </div>
       <Dialog>
         <DialogTrigger asChild>
           <Button
             type="button"
             variant="ghost"
             size="xs"
-            className="min-h-8 self-start px-1 text-muted-foreground"
+            className={cn(
+              "text-muted-foreground",
+              compact ? "col-start-2 row-span-2 row-start-1 size-7" : "min-h-8 self-start px-1",
+            )}
             aria-label={`Breakdown for ${label.toLowerCase()}`}
           >
-            Breakdown <Maximize2 aria-hidden />
+            {!compact && "Breakdown"} <Maximize2 aria-hidden />
           </Button>
         </DialogTrigger>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">

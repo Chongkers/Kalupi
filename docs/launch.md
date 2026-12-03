@@ -10,7 +10,7 @@ Check which files in [supabase/migrations](../supabase/migrations) are already a
 
 Deploy the release through the existing Vercel project if it has not reached production. Update environment variables if the release introduces or changes a setting.
 
-Check the `/api/daily` cron job on the production deployment. It runs at 9:00 AM Manila time to keep Supabase active and send bill reminders. From Vercel's **Cron Jobs** settings, a successful run returns `{"ok":true}`.
+Check the `/api/daily` cron job on the production deployment. It runs at 9:00 AM Manila time to keep Supabase active and send bill reminders. From Vercel's **Cron Jobs** settings, check that `ok` is true for the database ping. Inspect the `reminders` result separately for errors, skipped runs, and the number sent. With a test account subscribed on a phone and an unpaid bill due that day, verify that the scheduled run delivers the reminder and that tapping it opens the bill.
 
 ## 3. Verify production sign-in
 
@@ -46,6 +46,8 @@ Do one screenshot scan online too, so the reader is saved for offline scans.
 
 ## 5. Smoke test
 
+- [ ] On a signed-in device, open an existing `/` bookmark and confirm it reaches `/app`. In a signed-out browser, confirm `/` opens the public homepage
+- [ ] Open an existing home-screen install online after updating, then reopen it offline and confirm the dashboard is usable
 - [ ] Both people sign up and log in on their phones
 - [ ] Open a signup confirmation link in a fresh browser, then verify that the account can sign in
 - [ ] Request a password reset, complete it in a fresh browser, then sign in with the new password

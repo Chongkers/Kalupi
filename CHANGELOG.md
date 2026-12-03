@@ -5,6 +5,13 @@
 ### New
 - **Calculator in Add entry.** Tap the calculator icon beside Presets to work out an expense, income, or transfer. Tap **Use amount** to fill the amount field.
 
+### Improved
+- **Dashboard layout.** On mobile, keep Bills and Budgets or Cash flow and Trackers side by side, or give each card its own row. Customize the order and visibility from the dashboard.
+- **Cash flow.** See weekly income and spending at a glance. Open either breakdown for weekly amounts, daily activity, and a comparison with last month.
+- **Quick Add.** Presets fit in two rows. Open **All presets** to choose from the full list.
+- **App navigation.** The dashboard is at `/app`, and existing signed-in bookmarks still open it. The Add entry button uses the peso icon on mobile.
+- **What’s new.** Returning users see a one-time summary of the update.
+
 ## 1.0.3 · October 26, 2026
 
 ### New

@@ -14,7 +14,7 @@ import { QuickAdd } from "@/components/finance/quick-add";
 import { WhatsNewDialog } from "@/components/finance/whats-new-dialog";
 import { BillDueRow, PayBillDialog } from "@/components/bills/bill-due";
 import { ProgressRing } from "@/components/trackers/progress-ring";
-import { BudgetDial, CashFlowWeekBars, FlowStat, noSpendStreak, StreakPill, weeklyTotals } from "@/components/finance/month-stats";
+import { BudgetDial, FlowStat, noSpendStreak, StreakPill, weeklyTotals } from "@/components/finance/month-stats";
 import { TransactionList } from "@/components/finance/transaction-list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -216,40 +216,51 @@ function Dashboard({ overview }: { overview: Overview }) {
   const recent = groupByDay(overview.transactions).flatMap((g) => g.items).slice(0, 5);
   const activeAccounts = accounts.filter((a) => !a.archived);
 
-  const cashFlow = (
-    <Card className="min-w-0 gap-2">
-      <CardHeader><CardTitle className={statLabel}>Cash flow</CardTitle></CardHeader>
-      <CardContent className="grid min-w-0 grid-cols-2 gap-3 md:gap-4">
-        <FlowStat
-          direction="in"
-          days={inDays}
-          weeks={incomeWeeks}
-          peak={peak}
-          today={today}
-          lastMonthToDate={prev.moneyIn}
-          lastMonthLabel={prevLabel}
-          footer={incomeCount > 0 ? `Money came in on ${incomeCount} ${incomeCount === 1 ? "day" : "days"}` : "No income logged yet"}
-        />
-        <FlowStat
-          direction="out"
-          days={outDays}
-          weeks={expenseWeeks}
-          peak={peak}
-          today={today}
-          lastMonthToDate={prev.moneyOut}
-          lastMonthLabel={prevLabel}
-          footer={
-            <span className="flex flex-wrap items-center gap-2">
-              <StreakPill days={noSpendStreak(outDays, day)} />
-              <span>
-                {expenseCount} {expenseCount === 1 ? "expense" : "expenses"}
+  function renderCashFlow(compact: boolean) {
+    return (
+      <Card className={compact ? "flex aspect-square min-w-0 flex-col justify-between gap-1 p-2.5" : "min-w-0 gap-2"}>
+        <CardHeader className={compact ? "p-0" : undefined}>
+          <CardTitle className={compact ? "flex items-center gap-1.5 text-sm font-semibold" : statLabel}>
+            {compact && <ArrowDownUp aria-hidden="true" className="size-4 shrink-0 text-primary" />}
+            Cash flow
+          </CardTitle>
+        </CardHeader>
+        <CardContent className={compact ? "grid gap-1 p-0" : "grid min-w-0 grid-cols-2 gap-3 md:gap-4"}>
+          <FlowStat
+            compact={compact}
+            direction="in"
+            days={inDays}
+            weeks={incomeWeeks}
+            peak={peak}
+            today={today}
+            lastMonthToDate={prev.moneyIn}
+            lastMonthLabel={prevLabel}
+            footer={incomeCount > 0 ? `Money came in on ${incomeCount} ${incomeCount === 1 ? "day" : "days"}` : "No income logged yet"}
+          />
+          <FlowStat
+            compact={compact}
+            direction="out"
+            days={outDays}
+            weeks={expenseWeeks}
+            peak={peak}
+            today={today}
+            lastMonthToDate={prev.moneyOut}
+            lastMonthLabel={prevLabel}
+            footer={
+              <span className="flex flex-wrap items-center gap-2">
+                <StreakPill days={noSpendStreak(outDays, day)} />
+                <span>
+                  {expenseCount} {expenseCount === 1 ? "expense" : "expenses"}
+                </span>
               </span>
-            </span>
-          }
-        />
-      </CardContent>
-    </Card>
-  );
+            }
+          />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const cashFlow = renderCashFlow(false);
 
   return (
     <>
@@ -324,30 +335,7 @@ function Dashboard({ overview }: { overview: Overview }) {
 
       <DashboardSections
         mobileSummaries={{
-          cashflow: (
-            <Card className="flex aspect-square min-w-0 flex-col justify-between gap-2 overflow-visible p-3">
-              <span className="flex items-center gap-1.5 text-sm font-semibold">
-                <ArrowDownUp aria-hidden="true" className="size-4 shrink-0 text-primary" />
-                Cash flow
-              </span>
-              <dl className="grid gap-2 text-xs">
-                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-1 gap-y-1">
-                  <dt className="text-muted-foreground">Money in</dt>
-                  <dd className="min-w-0 text-right font-semibold tabular-nums wrap-anywhere text-income">{formatPeso(moneyIn)}</dd>
-                  <dd className="col-span-2">
-                    <CashFlowWeekBars direction="in" weeks={incomeWeeks} peak={peak} compact />
-                  </dd>
-                </div>
-                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-1 gap-y-1">
-                  <dt className="text-muted-foreground">Money out</dt>
-                  <dd className="min-w-0 text-right font-semibold tabular-nums wrap-anywhere text-expense">{formatPeso(moneyOut)}</dd>
-                  <dd className="col-span-2">
-                    <CashFlowWeekBars direction="out" weeks={expenseWeeks} peak={peak} compact />
-                  </dd>
-                </div>
-              </dl>
-            </Card>
-          ),
+          cashflow: renderCashFlow(true),
           trackers: <TrackersSummaryTile />,
 
           budgets: (

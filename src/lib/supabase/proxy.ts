@@ -35,8 +35,8 @@ export async function updateSession(request: NextRequest) {
     return redirectKeepingCookies(request, response, "/login", next);
   }
 
-  // Logged in: no reason to see login or signup again
-  if (isLoggedIn && (pathname === "/login" || pathname === "/signup")) {
+  // Keep legacy dashboard bookmarks and installed shortcuts working for signed-in users.
+  if (isLoggedIn && (pathname === "/" || pathname === "/login" || pathname === "/signup")) {
     return redirectKeepingCookies(request, response, "/app");
   }
 

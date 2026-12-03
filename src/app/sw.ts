@@ -52,6 +52,15 @@ const serwist = new Serwist({
         matchOptions: { ignoreSearch: true },
         plugins: [
           new ExpirationPlugin({ maxEntries: 64 }),
+          // Older installs launch at "/". Use the current dashboard if it has been saved.
+          {
+            cachedResponseWillBeUsed: async ({ request, cachedResponse, cacheName }) => {
+              if (request.mode !== "navigate" || new URL(request.url).pathname !== "/") return cachedResponse;
+              const dashboard = new URL("/app", self.location.origin);
+              const saved = await caches.match(dashboard.href, { cacheName, ignoreSearch: true });
+              return saved ? Response.redirect(dashboard.href) : cachedResponse;
+            },
+          },
           // Don't save the login page under an app URL when a logged-out visit gets redirected
           { cacheWillUpdate: async ({ response }) => (response.ok && !response.redirected ? response : null) },
         ],
