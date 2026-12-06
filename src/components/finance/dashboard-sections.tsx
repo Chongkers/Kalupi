@@ -99,14 +99,14 @@ export function DashboardSections({
   const mobile = useMobileLayout();
 
   return (
-    <section aria-label="Dashboard sections" className="flex flex-col gap-4 lg:block lg:columns-2">
+    <section aria-label="Dashboard sections" className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start">
       {layoutRows(layout, mobile).map(row => {
         const visible = row.sections.filter(section => !layout.hidden.includes(section));
         if (!visible.length) return null;
         return (
           <div
             key={row.key}
-            className={cn("min-w-0 empty:hidden lg:mb-4 lg:break-inside-avoid",
+            className={cn("min-w-0 empty:hidden",
               visible.length === 2 ? "grid grid-cols-2 gap-3" : mobile && "[&>a]:aspect-auto [&>a]:min-h-32")}
           >
             {visible.map(section => (
