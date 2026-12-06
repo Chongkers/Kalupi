@@ -115,7 +115,7 @@ export function TransactionList({
             </dl>
             <DialogFooter>
               <DialogClose asChild>
-                <Button asChild className="min-h-11">
+                <Button asChild variant="outline" className="min-h-11">
                   <Link href={editHref}>
                     <Pencil aria-hidden />
                     Edit entry
