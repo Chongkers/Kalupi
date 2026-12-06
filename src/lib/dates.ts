@@ -54,6 +54,7 @@ export function dayOfMonth(date: DateString = today()) {
 
 const monthLabel = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "UTC" });
 const shortDayLabel = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "UTC" });
+const dateLabel = new Intl.DateTimeFormat("en-PH", { dateStyle: "long", timeZone: "UTC" });
 
 function asUtc(date: DateString) {
   const { year, month, day } = parts(date);
@@ -63,6 +64,10 @@ function asUtc(date: DateString) {
 /** "2026-10-01" → "October 2026". */
 export function formatMonth(date: DateString): string {
   return monthLabel.format(asUtc(date));
+}
+
+export function formatDate(date: DateString): string {
+  return dateLabel.format(asUtc(date));
 }
 
 /** "2026-10-22" → "Today", "Yesterday", or "Oct 20". For transaction lists grouped by day. */

@@ -1,15 +1,35 @@
 import Link from "next/link";
-import { ArrowLeftRight, HandCoins, PiggyBank } from "lucide-react";
-import { formatDay, type DateString } from "@/lib/dates";
+import { ArrowLeftRight, HandCoins, Pencil, PiggyBank } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { formatDate, formatDay, type DateString } from "@/lib/dates";
 import { groupByDay } from "@/lib/finance/list";
-import type { Transaction } from "@/lib/finance/types";
+import type { Transaction, TransactionType } from "@/lib/finance/types";
 import { Amount } from "./amount";
 import { CategoryIcon } from "./category-icon";
 
 type Named = { id: string; name: string };
 type CategoryLike = Named & { kind?: "income" | "expense"; icon?: string | null; color?: string | null };
 
-/** Day-grouped rows (mockup p.10 "Recent"), each linking to its edit page. */
+const typeLabels: Record<TransactionType, string> = {
+  income: "Income",
+  expense: "Expense",
+  transfer: "Transfer",
+  contribution: "Added to a tracker",
+  withdrawal: "Withdrew from a tracker",
+  settle_in: "Paid back to you",
+  settle_out: "You paid someone back",
+};
+
 export function TransactionList({
   transactions,
   accounts,
@@ -29,43 +49,87 @@ export function TransactionList({
   const row = (t: Transaction) => {
     const categoryRow = t.category_id ? categoryById.get(t.category_id) : undefined;
     const category = categoryRow?.name;
-    // Income and expenses wear their category's icon; transfers and tracker entries a neutral one
+    const typeLabel = typeLabels[t.type];
     const Icon = t.type === "transfer" ? ArrowLeftRight : t.type === "settle_in" || t.type === "settle_out" ? HandCoins : PiggyBank;
-    const title =
-      t.note ||
-      category ||
-      {
-        transfer: "Transfer",
-        contribution: "Added to a tracker",
-        withdrawal: "Withdrew from a tracker",
-        settle_in: "Paid back to you",
-        settle_out: "You paid someone back",
-      }[t.type as string] ||
-      "Entry";
-    const where =
-      t.type === "transfer"
-        ? `${accountName.get(t.account_id)} → ${t.to_account_id ? accountName.get(t.to_account_id) : ""}`
-        : accountName.get(t.account_id);
+    const marker = categoryRow ? (
+      <CategoryIcon category={categoryRow} />
+    ) : (
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
+        <Icon className="size-5" aria-hidden />
+      </span>
+    );
+    const title = t.note || category || typeLabel;
+    const account = accountName.get(t.account_id);
+    const destination = t.to_account_id ? accountName.get(t.to_account_id) : undefined;
+    const transfer = t.type === "transfer";
+    const where = transfer ? [account, destination].filter(Boolean).join(" → ") : account;
     const details = [grouped ? null : formatDay(t.occurred_on, today), t.note ? category : null, where]
       .filter(Boolean)
       .join(" · ");
+    const editHref = `/transactions/edit?id=${t.id}`;
+    const fields = [
+      { label: "Date", value: <time dateTime={t.occurred_on}>{formatDate(t.occurred_on)}</time> },
+      ...(category ? [{ label: "Category", value: category }] : []),
+      { label: transfer ? "From" : "Account", value: account ?? "Unavailable" },
+      ...(transfer ? [{ label: "To", value: destination ?? "Unavailable" }] : []),
+    ];
 
     return (
-      <li key={t.id}>
-        <Link href={`/transactions/edit?id=${t.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent">
-          {categoryRow ? (
-            <CategoryIcon category={categoryRow} />
-          ) : (
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
-              <Icon className="size-5" />
-            </span>
-          )}
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate font-medium">{title}</span>
-            <span className="truncate text-sm text-muted-foreground">{details}</span>
-          </span>
-          <Amount type={t.type} amount={t.amount} />
-        </Link>
+      <li key={t.id} className="flex items-center pr-1">
+        <Dialog>
+          <DialogTrigger asChild>
+            <button
+              type="button"
+              className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-2.5 py-3 text-left transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:gap-3 sm:pl-4"
+            >
+              {marker}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate font-medium">{title}</span>
+                {details && <span className="truncate text-sm text-muted-foreground">{details}</span>}
+              </span>
+              <Amount type={t.type} amount={t.amount} />
+            </button>
+          </DialogTrigger>
+          <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto motion-reduce:animate-none">
+            <DialogHeader className="pr-8">
+              <DialogTitle>Transaction details</DialogTitle>
+              <DialogDescription>{typeLabel}</DialogDescription>
+            </DialogHeader>
+            <div className="flex items-center gap-3">
+              {marker}
+              <Amount type={t.type} amount={t.amount} className="min-w-0 text-2xl whitespace-normal wrap-anywhere" />
+            </div>
+            <dl className="divide-y border-t">
+              {fields.map(({ label, value }) => (
+                <div key={label} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 py-2">
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="text-right font-medium wrap-anywhere">{value}</dd>
+                </div>
+              ))}
+              {t.note && (
+                <div className="space-y-1 py-2">
+                  <dt className="text-muted-foreground">Note</dt>
+                  <dd className="whitespace-pre-wrap wrap-anywhere">{t.note}</dd>
+                </div>
+              )}
+            </dl>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button asChild className="min-h-11">
+                  <Link href={editHref}>
+                    <Pencil aria-hidden />
+                    Edit entry
+                  </Link>
+                </Button>
+              </DialogClose>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        <Button asChild size="icon" variant="ghost" className="size-11 text-muted-foreground print:hidden">
+          <Link href={editHref} aria-label={`Edit ${title}`}>
+            <Pencil aria-hidden />
+          </Link>
+        </Button>
       </li>
     );
   };

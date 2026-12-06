@@ -223,7 +223,6 @@ function Report({ month, overview }: { month: DateString; overview: Overview }) 
         </Card>
       </div>
 
-      {/* Transaction detail: rows open the editor, so past entries can be fixed */}
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Entries</h2>
         {entries.length > 0 ? (
