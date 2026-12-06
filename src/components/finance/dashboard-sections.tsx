@@ -97,28 +97,36 @@ export function DashboardSections({
 }) {
   const layout = useLiveQuery(readLayout) ?? defaults;
   const mobile = useMobileLayout();
+  const panels = layoutRows(layout, mobile).flatMap(row => {
+    const visible = row.sections.filter(section => !layout.hidden.includes(section));
+    const children = visible.flatMap(section => {
+      const showSummary = mobile && (section === "bills" || section === "budgets" || (row.kind === "pair" && (section === "trackers" || (section === "cashflow" && visible.length === 2))));
+      const content = showSummary ? mobileSummaries[section] : sections[section];
+      return content ? [<Fragment key={section}>{content}</Fragment>] : [];
+    });
+
+    if (!children.length) return [];
+    return [
+      <div
+        key={row.key}
+        className={cn("min-w-0 lg:grid",
+          children.length === 2 ? "grid grid-cols-2 gap-3" : mobile && "[&>a]:aspect-auto [&>a]:min-h-32")}
+      >
+        {children}
+      </div>,
+    ];
+  });
+  // Desktop reads down the left column first, then down the right.
+  const leftCount = Math.min(2, Math.ceil(panels.length / 2));
+  const columns = [panels.slice(0, leftCount), panels.slice(leftCount)].filter(column => column.length);
 
   return (
-    <section aria-label="Dashboard sections" className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start">
-      {layoutRows(layout, mobile).map(row => {
-        const visible = row.sections.filter(section => !layout.hidden.includes(section));
-        if (!visible.length) return null;
-        return (
-          <div
-            key={row.key}
-            className={cn("min-w-0 empty:hidden",
-              visible.length === 2 ? "grid grid-cols-2 gap-3" : mobile && "[&>a]:aspect-auto [&>a]:min-h-32")}
-          >
-            {visible.map(section => (
-              <Fragment key={section}>
-                {mobile && (section === "bills" || section === "budgets" || (row.kind === "pair" && (section === "trackers" || (section === "cashflow" && visible.length === 2))))
-                  ? mobileSummaries[section]
-                  : sections[section]}
-              </Fragment>
-            ))}
-          </div>
-        );
-      })}
+    <section aria-label="Dashboard sections" className={cn("flex flex-col gap-4 lg:grid", columns.length === 2 && "lg:grid-cols-2")}>
+      {columns.map((column, index) => (
+        <div key={index} className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4 lg:[&>:last-child]:grow">
+          {column}
+        </div>
+      ))}
     </section>
   );
 }

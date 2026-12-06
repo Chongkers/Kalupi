@@ -25,7 +25,7 @@ import { dailyTotals, groupByDay, inAndOut } from "@/lib/finance/list";
 import { needsConfirming, unpaidTotal, type BillDue } from "@/lib/finance/bills";
 import { ACCOUNT_KIND_LABELS } from "@/lib/finance/types";
 import { setMeta } from "@/lib/local/db";
-import { useOverview, useTrackers, type Overview } from "@/lib/local/hooks";
+import { useOverview, useTrackers, type Overview, type TrackerView } from "@/lib/local/hooks";
 import { formatPeso, formatSignedPeso } from "@/lib/money";
 
 const statLabel = "text-base font-semibold leading-tight text-foreground";
@@ -78,7 +78,6 @@ function BillsCard({ overview }: { overview: Overview }) {
   const [paying, setPaying] = useState<BillDue | null>(null);
   const open = overview.billDues.filter((d) => d.status !== "paid" && d.status !== "skipped");
   const shown = [...needsConfirming(open), ...open.filter((d) => d.status === "upcoming")].slice(0, 4);
-  if (!overview.bills.some((b) => !b.archived_at)) return null;
   const categoryById = new Map(overview.categories.map((c) => [c.id, c]));
 
   return (
@@ -112,9 +111,7 @@ function BillsCard({ overview }: { overview: Overview }) {
   );
 }
 
-function TrackersSummaryTile() {
-  const data = useTrackers();
-  const active = data?.trackers.filter(tracker => !tracker.archived) ?? [];
+function TrackersSummaryTile({ active }: { active: TrackerView[] }) {
   const first = active[0];
   return (
     <DashboardSummaryTile
@@ -136,11 +133,7 @@ function TrackersSummaryTile() {
   );
 }
 
-function TrackersCard() {
-  const data = useTrackers();
-  const active = data?.trackers.filter((t) => !t.archived) ?? [];
-  if (active.length === 0) return null;
-
+function TrackersCard({ active }: { active: TrackerView[] }) {
   return (
     <DashboardSectionCard
       section="trackers"
@@ -178,6 +171,8 @@ function TrackersCard() {
 }
 
 function Dashboard({ overview }: { overview: Overview }) {
+  const trackerData = useTrackers();
+  const activeTrackers = trackerData?.trackers.filter(tracker => !tracker.archived) ?? [];
   // Spending counts your share of split bills, not what you fronted for friends
   const { accounts, categories, available, budget, today, monthSpending } = overview;
   const { moneyIn, moneyOut } = inAndOut(monthSpending, overview.openingBalanceId);
@@ -336,7 +331,7 @@ function Dashboard({ overview }: { overview: Overview }) {
       <DashboardSections
         mobileSummaries={{
           cashflow: renderCashFlow(true),
-          trackers: <TrackersSummaryTile />,
+          trackers: <TrackersSummaryTile active={activeTrackers} />,
 
           budgets: (
             <DashboardSummaryTile
@@ -393,7 +388,7 @@ function Dashboard({ overview }: { overview: Overview }) {
         }}
         sections={{
           cashflow: cashFlow,
-          bills: <BillsCard overview={overview} />,
+          bills: hasBills && <BillsCard overview={overview} />,
           activity: (
             <DashboardSectionCard
               section="activity"
@@ -410,7 +405,7 @@ function Dashboard({ overview }: { overview: Overview }) {
               )}
             </DashboardSectionCard>
           ),
-          trackers: <TrackersCard />,
+          trackers: activeTrackers.length > 0 && <TrackersCard active={activeTrackers} />,
           budgets: budget && budget.lines.length > 0 && (
             <DashboardSectionCard
               section="budgets"
