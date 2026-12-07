@@ -15,7 +15,7 @@ import { WhatsNewDialog } from "@/components/finance/whats-new-dialog";
 import { BillDueRow, PayBillDialog } from "@/components/bills/bill-due";
 import { ProgressRing } from "@/components/trackers/progress-ring";
 import { BudgetDial, FlowStat, noSpendStreak, StreakPill, weeklyTotals } from "@/components/finance/month-stats";
-import { TransactionList } from "@/components/finance/transaction-list";
+import { RecentTransactionList } from "@/components/finance/transaction-list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -208,7 +208,7 @@ function Dashboard({ overview }: { overview: Overview }) {
   const incomeCount = inDays.filter((d) => d > 0).length;
   const expenseCount = monthSpending.filter((t) => t.type === "expense" && t.amount > 0).length;
 
-  const recent = groupByDay(overview.transactions).flatMap((g) => g.items).slice(0, 5);
+  const recent = groupByDay(overview.transactions).flatMap((g) => g.items);
   const activeAccounts = accounts.filter((a) => !a.archived);
 
   function renderCashFlow(compact: boolean) {
@@ -392,6 +392,7 @@ function Dashboard({ overview }: { overview: Overview }) {
           activity: (
             <DashboardSectionCard
               section="activity"
+              contentClassName="flex grow flex-col"
               action={
                 <Link href="/transactions" className={linkClass}>
                   See all
@@ -399,7 +400,7 @@ function Dashboard({ overview }: { overview: Overview }) {
               }
             >
               {recent.length > 0 ? (
-                <TransactionList transactions={recent} accounts={accounts} categories={categories} today={today} grouped={false} />
+                <RecentTransactionList transactions={recent} accounts={accounts} categories={categories} today={today} />
               ) : (
                 <p className="text-muted-foreground">Nothing logged yet. Tap + to add your first entry.</p>
               )}

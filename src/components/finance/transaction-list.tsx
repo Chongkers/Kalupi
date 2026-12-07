@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeftRight, HandCoins, Pencil, PiggyBank } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,6 +20,15 @@ import { CategoryIcon } from "./category-icon";
 
 type Named = { id: string; name: string };
 type CategoryLike = Named & { kind?: "income" | "expense"; icon?: string | null; color?: string | null };
+type TransactionListProps = {
+  transactions: Transaction[];
+  accounts: Named[];
+  categories: CategoryLike[];
+  today: DateString;
+  grouped?: boolean;
+};
+
+const recentPreviewRows = 5;
 
 const typeLabels: Record<TransactionType, string> = {
   income: "Income",
@@ -36,13 +46,7 @@ export function TransactionList({
   categories,
   today,
   grouped = true,
-}: {
-  transactions: Transaction[];
-  accounts: Named[];
-  categories: CategoryLike[];
-  today: DateString;
-  grouped?: boolean;
-}) {
+}: TransactionListProps) {
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
   const categoryById = new Map(categories.map((c) => [c.id, c]));
 
@@ -148,6 +152,43 @@ export function TransactionList({
           <ul className="divide-y overflow-hidden rounded-xl border bg-card">{group.items.map(row)}</ul>
         </section>
       ))}
+    </div>
+  );
+}
+
+export function RecentTransactionList({ transactions, ...props }: Omit<TransactionListProps, "grouped">) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [visibleRows, setVisibleRows] = useState(recentPreviewRows);
+  const previewRows = Math.min(recentPreviewRows, transactions.length);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry?.contentRect.height) return;
+      if (getComputedStyle(container).contain !== "size") {
+        setVisibleRows(recentPreviewRows);
+        return;
+      }
+
+      const rowHeight = container.querySelector("li")?.getBoundingClientRect().height;
+      if (!rowHeight) return;
+      const availableRows = Math.floor((entry.contentRect.height - 2) / rowHeight);
+      setVisibleRows(Math.max(recentPreviewRows, availableRows));
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={containerRef}
+      className="grow lg:[--recent-row-height:calc(4rem+1px)] lg:[contain:size] lg:[&>ul>li]:h-(--recent-row-height)"
+      // Only the baseline rows size the column. Extra rows use space the layout already provides.
+      style={{ containIntrinsicBlockSize: `calc(${previewRows} * var(--recent-row-height) + 2px)` }}
+    >
+      <TransactionList {...props} transactions={transactions.slice(0, visibleRows)} grouped={false} />
     </div>
   );
 }
