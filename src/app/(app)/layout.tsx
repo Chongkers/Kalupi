@@ -14,7 +14,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col gap-6 border-r bg-sidebar p-4 md:flex print:hidden">
         <div className="flex flex-col gap-3 px-2 pt-2">
-          <Link href="/">
+          <Link href="/app">
             <Logo className="h-7" priority />
           </Link>
           <SyncStatus />
@@ -29,7 +29,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar */}
         <div className="flex items-center justify-between gap-3 px-4 pt-4 md:hidden print:hidden">
-          <Link href="/">
+          <Link href="/app">
             <Logo className="h-6" priority />
           </Link>
           <div className="flex items-center gap-2">

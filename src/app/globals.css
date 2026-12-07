@@ -1,8 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./palettes.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark *):not(:where(.landing-landing, .landing-landing *)));
 
 @theme inline {
     --font-heading: var(--font-sans);
@@ -63,7 +64,8 @@
 }
 
 /* Kalupi palette (from docs mockups + logo). Hex shown for reference. */
-:root {
+:root,
+.landing-landing {
     --background: oklch(0.979 0.009 292.8);         /* #f8f7fe */
     --foreground: oklch(0.233 0.060 286.5);         /* #1c1838 */
     --card: oklch(1 0 0);                           /* #ffffff */

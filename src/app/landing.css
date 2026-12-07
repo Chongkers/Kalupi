@@ -1,0 +1,278 @@
+.landing-landing {
+  --landing-width: min(100% - clamp(2rem, 9vw, 10rem), 78rem);
+  flex: 1;
+  color-scheme: light;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.landing-header, .landing-hero, .landing-workflows, .landing-install, .landing-footer {
+  width: var(--landing-width);
+  margin-inline: auto;
+}
+
+.landing-header, .landing-footer {
+  display: flex;
+  min-height: 4.75rem;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+
+.landing-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: clamp(1.5rem, 5vw, 5rem);
+  min-height: calc(100svh - 4.75rem);
+  padding-block: clamp(2rem, 6vw, 5rem);
+}
+
+.landing-hero::before {
+  --dot-spacing: 19px;
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image: radial-gradient(
+    circle at center,
+    color-mix(in oklch, var(--primary) 23%, transparent) 1px,
+    transparent 1.5px
+  );
+  background-size: var(--dot-spacing) var(--dot-spacing);
+  mask-image: radial-gradient(ellipse at 60% 50%, black 22%, transparent 74%);
+  pointer-events: none;
+  content: "";
+}
+
+.landing-intro h1, .landing-workflows h2, .landing-install h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.06;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.landing-intro h1 {
+  font-size: clamp(2.9rem, 5.45vw, 5.3rem);
+  letter-spacing: -.025em;
+}
+
+.landing-intro p, .landing-install p {
+  max-width: 36ch;
+  margin-block: 1.25rem 0;
+  color: var(--muted-foreground);
+  font-size: clamp(1rem, 1.35vw, 1.2rem);
+  line-height: 1.6;
+}
+
+.landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-top: 1.6rem;
+}
+
+.landing-actions a {
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+}
+
+.landing-stage {
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 4vw, 4rem);
+  background: var(--primary);
+  border-radius: var(--radius-xl);
+}
+
+.landing-preview {
+  display: grid;
+  width: min(100%, 25rem);
+  gap: .75rem;
+  padding: clamp(.8rem, 2vw, 1.5rem);
+  background: var(--background);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 20px 35px rgb(15 10 45 / 24%);
+}
+
+.landing-preview-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+}
+
+.landing-preview-title h2 {
+  font: 1.15rem var(--font-display);
+  text-transform: uppercase;
+}
+
+.landing-preview-title span {
+  color: var(--muted-foreground);
+  font-size: .75rem;
+}
+
+.landing-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-top: .65rem;
+}
+
+.landing-presets li {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .38rem .5rem;
+  border-radius: var(--radius-md);
+  background: var(--muted);
+  font-size: .75rem;
+}
+
+.landing-presets svg, .landing-workflows dt svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  color: var(--primary);
+}
+
+.landing-workflows, .landing-install {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(2rem, 7vw, 7rem);
+  padding-block: clamp(3rem, 8vw, 7rem);
+  border-top: 1px solid var(--border);
+}
+
+.landing-workflows h2, .landing-install h2 {
+  max-width: 16ch;
+  font-size: clamp(1.8rem, 3.5vw, 3.4rem);
+}
+
+.landing-workflows dl > div, .landing-steps > div {
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.landing-workflows dl > div:first-child, .landing-steps > div:first-child {
+  padding-top: 0;
+}
+
+.landing-workflows dt, .landing-steps h3 {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+
+.landing-platform-logo {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  background: currentColor;
+  mask: var(--platform-logo) center / contain no-repeat;
+}
+
+.landing-platform-android {
+  --platform-logo: url("/platform/android.svg");
+}
+
+.landing-platform-apple {
+  --platform-logo: url("/platform/apple.svg");
+}
+
+.landing-workflows dd, .landing-steps p {
+  max-width: 49ch;
+  margin-top: .4rem;
+  color: var(--muted-foreground);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.landing-install {
+  scroll-margin-top: 1rem;
+}
+
+.landing-footer {
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-hero::before {
+    animation: landing-pattern-drift 4.8s ease-out;
+  }
+
+  .landing-actions a svg,
+  .landing-footer a svg {
+    transition: transform 150ms ease-out;
+  }
+
+  .landing-actions a:is(:hover, :focus-visible) svg.lucide-arrow-up-right,
+  .landing-footer a:is(:hover, :focus-visible) svg.lucide-arrow-up-right {
+    transform: translate(2px, -2px);
+  }
+
+  .landing-actions a:is(:hover, :focus-visible) svg.lucide-download {
+    transform: translateY(2px);
+  }
+}
+
+@keyframes landing-pattern-drift {
+  from {
+    background-position: calc(-1 * var(--dot-spacing)) var(--dot-spacing);
+  }
+
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .landing-preview {
+    transition: translate 300ms cubic-bezier(.16, 1, .3, 1), box-shadow 300ms ease-out;
+  }
+
+  .landing-stage:hover .landing-preview {
+    translate: 0 -5px;
+    box-shadow: 0 25px 45px rgb(15 10 45 / 32%);
+  }
+
+  .landing-workflows dt svg,
+  .landing-platform-logo {
+    transition: transform 180ms ease-out;
+  }
+
+  .landing-workflows dl > div:hover dt svg,
+  .landing-steps > div:hover .landing-platform-logo {
+    transform: translateY(-2px);
+  }
+}
+
+@media (max-width: 760px) {
+  .landing-hero, .landing-workflows, .landing-install {
+    grid-template-columns: 1fr;
+  }
+
+  .landing-hero {
+    min-height: auto;
+  }
+
+  .landing-intro h1 {
+    max-width: 13ch;
+  }
+}
+
+@media (max-width: 375px) {
+  .landing-intro h1 {
+    font-size: 2.45rem;
+  }
+
+  .landing-stage {
+    padding: .65rem;
+  }
+}

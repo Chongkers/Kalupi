@@ -18,7 +18,7 @@ const SYNC_EVERY_MS = 30_000;
 
 // Saved for offline use as soon as the app is ready, not just when first visited
 const APP_ROUTES = [
-  "/",
+  "/app",
   "/add",
   "/transactions",
   "/transactions/edit",
@@ -114,10 +114,10 @@ export function LocalDataProvider({ children }: { children: React.ReactNode }) {
   const loggingOut = useSyncExternalStore(loggingOutStore.subscribe, loggingOutStore.get, () => false);
   const accountCount = useLiveQuery(() => db.accounts.filter((a) => !a.deleted_at).count(), [], -1);
   // Before setup, every page sends you to the dashboard, where the startup wizard opens
-  const wrongPlace = phase === "ready" && !loggingOut && accountCount === 0 && pathname !== "/";
+  const wrongPlace = phase === "ready" && !loggingOut && accountCount === 0 && pathname !== "/app";
 
   useEffect(() => {
-    if (wrongPlace) router.replace("/");
+    if (wrongPlace) router.replace("/app");
   }, [wrongPlace, router]);
 
   if (phase === "needs-network") {

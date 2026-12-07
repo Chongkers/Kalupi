@@ -99,7 +99,7 @@ function Problem({ text }: { text: string }) {
         <TriangleAlert className="mt-0.5 size-4 shrink-0" />
         {text}
       </div>
-      <Link href="/" className={linkClass}>
+      <Link href="/app" className={linkClass}>
         Go to your dashboard
       </Link>
     </>

@@ -27,5 +27,5 @@ export async function updatePassword(_prevState: ResetState, formData: FormData)
     };
   }
 
-  redirect("/");
+  redirect("/app");
 }

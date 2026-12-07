@@ -16,6 +16,10 @@ Personal budget and savings tracker for two users. Next.js (App Router) + TypeSc
 
 Newest first. Each version that changes the database has a migration in [supabase/migrations/](supabase/migrations/); run it in the Supabase SQL Editor before deploying that version.
 
+### 1.0.6
+
+No migration. See the [1.0.6 patch notes](CHANGELOG.md#106) for the calculator, dashboard layout, and Quick Add updates.
+
 ### 1.0.5
 
 No migration.
@@ -72,6 +76,8 @@ Migrations: [20261026000000_v1_0_1.sql](supabase/migrations/20261026000000_v1_0_
 First release (the MVP in [docs/roadmap.md](docs/roadmap.md)): accounts, transactions, monthly budget with guardrail, offline sync, shared trackers, presets, history reports and screenshot scan.
 
 ## Run locally
+
+To preview the approved shipping design, run `npm run prototype` and open http://127.0.0.1:4173/. Prototype B opens by default. See [DESIGN.md](DESIGN.md) for the implementation reference.
 
 1. `npm install`
 2. Copy `.env.example` to `.env.local` and fill in the Supabase values

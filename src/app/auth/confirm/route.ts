@@ -1,5 +1,6 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
-import { type NextRequest, NextResponse } from "next/server";
+import { redirect } from "next/navigation";
+import type { NextRequest } from "next/server";
 import { safeNext } from "@/lib/auth/next";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,6 +24,5 @@ export async function GET(request: NextRequest) {
     ok = !(await supabase.auth.verifyOtp({ type, token_hash: tokenHash })).error;
   }
 
-  const target = ok ? next : "/login?notice=link-expired";
-  return NextResponse.redirect(new URL(target, request.url));
+  redirect(ok ? next : "/login?notice=link-expired");
 }

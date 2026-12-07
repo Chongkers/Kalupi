@@ -6,7 +6,9 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Kalupi",
     short_name: "Kalupi",
     description: "Budget and savings tracker that works offline",
-    start_url: "/",
+    // Preserve the identity of installs made when the launch URL was "/".
+    id: "/",
+    start_url: "/app",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

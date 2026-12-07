@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { TriangleAlert, Zap } from "lucide-react";
+import { Calculator, TriangleAlert, Zap } from "lucide-react";
 import { amountInputClass, inputClass, labelClass, selectClass, submitClass } from "@/components/form-styles";
 import {
   AlertDialog,
@@ -27,6 +27,7 @@ import type { PresetRow } from "@/lib/local/db";
 import { saveTransaction } from "@/lib/local/mutations";
 import { formatPeso, parsePeso, toInputValue } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { AmountCalculator } from "./amount-calculator";
 import { CategoryIcon } from "./category-icon";
 
 type FormType = "expense" | "income" | "transfer";
@@ -78,6 +79,9 @@ export function TransactionForm({
   const accountSelect = useRef<HTMLSelectElement>(null);
   const noteInput = useRef<HTMLTextAreaElement>(null);
   const [presetId, setPresetId] = useState<string | null>(null);
+  const [calculation, setCalculation] = useState<string | null>(null);
+  const calculatorId = useId();
+  const calculatorToggle = useRef<HTMLButtonElement>(null);
 
   // A new scan result replaces whatever is in the amount field; the rest of the form stays as is
   useEffect(() => {
@@ -155,6 +159,7 @@ export function TransactionForm({
   const typePresets = initial ? [] : presets.filter((p) => p.type === type && !p.archived_at);
   function applyPreset(preset: PresetRow) {
     setPresetId(preset.id);
+    setCalculation(null);
     if (preset.category_id) setCategoryId(preset.category_id);
     if (amountInput.current) amountInput.current.value = toInputValue(preset.amount);
     if (noteInput.current) noteInput.current.value = preset.name;
@@ -190,23 +195,44 @@ export function TransactionForm({
           ))}
         </div>
 
-        {typePresets.length > 0 && (
-          <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
-            <span className="flex shrink-0 items-center gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              <Zap className="size-3.5 text-primary" /> Presets
-            </span>
-            {typePresets.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                aria-pressed={presetId === p.id}
-                onClick={() => applyPreset(p)}
-                className="flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary/10"
-              >
-                {p.name}
-                <span className="text-muted-foreground tabular-nums">{formatPeso(p.amount, { whole: true })}</span>
-              </button>
-            ))}
+        {!initial && (
+          <div className="flex items-center justify-end gap-2">
+            {typePresets.length > 0 && (
+              <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto p-1 [scrollbar-width:none]">
+                <span className="flex shrink-0 items-center gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <Zap className="size-3.5 text-primary" /> Presets
+                </span>
+                {typePresets.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={presetId === p.id}
+                    onClick={() => applyPreset(p)}
+                    className="flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary/10"
+                  >
+                    {p.name}
+                    <span className="text-muted-foreground tabular-nums">{formatPeso(p.amount, { whole: true })}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <Button
+              ref={calculatorToggle}
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Calculator"
+              aria-expanded={calculation !== null}
+              aria-controls={calculation !== null ? calculatorId : undefined}
+              title="Calculator"
+              className="size-11 text-muted-foreground aria-expanded:text-primary"
+              onClick={() => {
+                const amount = parsePeso(amountInput.current?.value ?? "");
+                setCalculation(calculation === null ? toInputValue(amount ?? 0) : null);
+              }}
+            >
+              <Calculator aria-hidden="true" className="size-5" />
+            </Button>
           </div>
         )}
 
@@ -238,6 +264,18 @@ export function TransactionForm({
                 className={cn(amountInputClass, "max-w-56")}
               />
             </div>
+            {calculation !== null && (
+              <AmountCalculator
+                id={calculatorId}
+                initialExpression={calculation}
+                onApply={(amount) => {
+                  if (amountInput.current) amountInput.current.value = toInputValue(amount);
+                  setClientError(undefined);
+                  setCalculation(null);
+                  calculatorToggle.current?.focus();
+                }}
+              />
+            )}
           </Field>
 
           {type !== "transfer" && (

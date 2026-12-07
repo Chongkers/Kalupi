@@ -210,7 +210,7 @@ export default function ImportPage() {
       )}
 
       {loaded ? (
-        <Preview key={loaded.fileName} plan={loaded.plan} fileName={loaded.fileName} onDone={() => router.push("/")} />
+        <Preview key={loaded.fileName} plan={loaded.plan} fileName={loaded.fileName} onDone={() => router.push("/app")} />
       ) : (
         <Card className="max-w-xl">
           <CardContent className="flex flex-col gap-2 text-sm text-muted-foreground">

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ChevronRight, LogOut } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { DashboardSectionEditor } from "@/components/finance/dashboard-sections";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -41,15 +42,36 @@ export default function SettingsPage() {
 
       {/* items-start: the profile card is only as tall as its content */}
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg font-semibold">Profile</CardTitle>
-            <CardDescription>How you appear in Kalupi.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Profile />
-          </CardContent>
-        </Card>
+        <div className="flex flex-col gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg font-semibold">Profile</CardTitle>
+              <CardDescription>How you appear in Kalupi.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Profile />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg font-semibold">Appearance</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ThemePicker />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg font-semibold">Customize sections</CardTitle>
+              <CardDescription>Drag the handles or use the arrows to reorder dashboard sections. Uncheck a section to hide it.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <DashboardSectionEditor />
+            </CardContent>
+          </Card>
+        </div>
 
         <div className="flex flex-col gap-6">
           <Card>
@@ -93,16 +115,6 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent>
               <RemindersToggle />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg font-semibold">Theme</CardTitle>
-              <CardDescription>System follows your phone&apos;s setting.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ThemePicker />
             </CardContent>
           </Card>
 
