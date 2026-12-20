@@ -6,13 +6,13 @@ import { AddEntryLink } from "@/components/finance/add-entry";
 import { ArrowDownUp, ChartPie, ChevronRight, HandCoins, Plus, ReceiptText, Wallet, Target, type LucideIcon } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { SetupDialog } from "@/components/setup/setup-dialog";
-import { BudgetBar } from "@/components/finance/budget-bar";
+import { BudgetLimitsView, BudgetVisualToggle } from "@/components/finance/budget-bar";
 import { CategoryIcon } from "@/components/finance/category-icon";
 import { DashboardSectionCard, DashboardSections } from "@/components/finance/dashboard-sections";
 import { DashboardAccountMark } from "@/components/finance/dashboard-account-mark";
 import { QuickAdd } from "@/components/finance/quick-add";
 import { WhatsNewDialog } from "@/components/finance/whats-new-dialog";
-import { BillDueRow, PayBillDialog } from "@/components/bills/bill-due";
+import { BillDueRow, BillOverviewDialog, PayBillDialog } from "@/components/bills/bill-due";
 import { ProgressRing } from "@/components/trackers/progress-ring";
 import { BudgetDial, FlowStat, noSpendStreak, StreakPill, weeklyTotals } from "@/components/finance/month-stats";
 import { RecentTransactionList } from "@/components/finance/transaction-list";
@@ -29,7 +29,8 @@ import { useOverview, useTrackers, type Overview, type TrackerView } from "@/lib
 import { formatPeso, formatSignedPeso } from "@/lib/money";
 
 const statLabel = "text-base font-semibold leading-tight text-foreground";
-const linkClass = "text-sm font-medium text-primary underline underline-offset-4";
+const linkClass =
+  "inline-flex items-center gap-0.5 rounded-md px-2 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 function DashboardSummaryTile({ href, title, icon: Icon, value, detail, preview }: {
   href: "/budgets" | "/bills" | "/trackers";
@@ -73,12 +74,13 @@ function splitLine(owedToYou: number, youOwe: number) {
     .join(" · ");
 }
 
-/** Bills due today or overdue (one tap to pay), then the next ones coming up. Shown whenever you have bills. */
+/** Next 3 upcoming/open bills (looking ahead across future months if this month is clear). */
 function BillsCard({ overview }: { overview: Overview }) {
+  const [inspecting, setInspecting] = useState<BillDue | null>(null);
   const [paying, setPaying] = useState<BillDue | null>(null);
-  const open = overview.billDues.filter((d) => d.status !== "paid" && d.status !== "skipped");
-  const shown = [...needsConfirming(open), ...open.filter((d) => d.status === "upcoming")].slice(0, 4);
+  const shown = overview.upcomingBills;
   const categoryById = new Map(overview.categories.map((c) => [c.id, c]));
+  const billRow = inspecting ? overview.bills.find((b) => b.id === inspecting.bill.id) : undefined;
 
   return (
     <>
@@ -87,11 +89,12 @@ function BillsCard({ overview }: { overview: Overview }) {
         action={
           <Link href="/bills" className={linkClass}>
             See all
+            <ChevronRight className="size-3.5" aria-hidden />
           </Link>
         }
       >
         {shown.length > 0 ? (
-          <ul className="divide-y">
+          <ul className="flex flex-col gap-0.5">
             {shown.map((due) => (
               <BillDueRow
                 key={`${due.bill.id}:${due.month}`}
@@ -99,13 +102,24 @@ function BillsCard({ overview }: { overview: Overview }) {
                 category={categoryById.get(due.bill.category_id)}
                 today={overview.today}
                 onPayDifferently={setPaying}
+                onInspect={setInspecting}
+                hideMenu
               />
             ))}
           </ul>
         ) : (
-          <p className="text-muted-foreground">All of this month&apos;s bills are paid.</p>
+          <p className="text-sm text-muted-foreground">No upcoming bills scheduled.</p>
         )}
       </DashboardSectionCard>
+      <BillOverviewDialog
+        due={inspecting}
+        billRow={billRow}
+        categories={overview.categories}
+        accounts={overview.accounts}
+        today={overview.today}
+        onPay={setPaying}
+        onClose={() => setInspecting(null)}
+      />
       <PayBillDialog due={paying} accounts={overview.accounts} onClose={() => setPaying(null)} />
     </>
   );
@@ -123,6 +137,8 @@ function TrackersSummaryTile({ active }: { active: TrackerView[] }) {
         <span className="flex min-w-0 items-center gap-2 text-xs">
           {first.kind === "split" ? (
             <HandCoins aria-hidden="true" className="size-5 shrink-0 text-primary" />
+          ) : first.kind === "utang" ? (
+            <ProgressRing percent={first.principal > 0 ? (first.paid / first.principal) * 100 : 100} size="size-8" compact />
           ) : (
             <ProgressRing percent={(first.total / first.target_amount) * 100} size="size-8" compact />
           )}
@@ -151,6 +167,8 @@ function TrackersCard({ active }: { active: TrackerView[] }) {
                 <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
                   <HandCoins className="size-6" />
                 </span>
+              ) : t.kind === "utang" ? (
+                <ProgressRing percent={t.principal > 0 ? (t.paid / t.principal) * 100 : 100} size="size-14" compact />
               ) : (
                 <ProgressRing percent={(t.total / t.target_amount) * 100} size="size-14" compact />
               )}
@@ -159,7 +177,13 @@ function TrackersCard({ active }: { active: TrackerView[] }) {
                 <span className="text-sm text-muted-foreground tabular-nums">
                   {t.kind === "split"
                     ? splitLine(t.owedToYou, t.youOwe)
-                    : `${formatPeso(t.total, { whole: true })} of ${formatPeso(t.target_amount, { whole: true })}`}
+                    : t.kind === "utang"
+                      ? t.settled
+                        ? "Settled"
+                        : t.direction === "lent"
+                          ? `${t.person} owes ${formatPeso(t.remaining, { whole: true })}`
+                          : `You owe ${t.person} ${formatPeso(t.remaining, { whole: true })}`
+                      : `${formatPeso(t.total, { whole: true })} of ${formatPeso(t.target_amount, { whole: true })}`}
                 </span>
               </span>
             </Link>
@@ -180,7 +204,7 @@ function Dashboard({ overview }: { overview: Overview }) {
   const billsLeft = unpaidTotal(overview.billDues);
   const billsToConfirm = needsConfirming(overview.billDues).length;
   const hasBills = overview.bills.some((bill) => !bill.archived_at);
-  const nextBill = overview.billDues.find((due) => due.status !== "paid" && due.status !== "skipped");
+  const nextBill = overview.upcomingBills[0];
   const budgetCategory = budget?.lines.find((line) => line.limit > 0);
   const budgetPreviewPercent = budgetCategory
     ? Math.round((budgetCategory.spent / budgetCategory.limit) * 100)
@@ -262,50 +286,82 @@ function Dashboard({ overview }: { overview: Overview }) {
       <QuickAdd overview={overview} />
 
       <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.15fr]">
-        <Card className="min-w-0 bg-primary/10">
-          <CardContent className="relative flex flex-col gap-1">
-            <span className={statLabel}>Total balance</span>
-            <Wallet aria-hidden strokeWidth={1.25} className="pointer-events-none absolute top-1 right-4 size-14 -rotate-12 text-primary/30" />
-            <span className={`relative text-[clamp(1.75rem,3.3vw,2.5rem)] leading-tight font-bold tracking-tight tabular-nums [overflow-wrap:anywhere] ${balance < 0 ? "text-expense" : ""}`}>
+        <Card className="min-w-0 bg-[color-mix(in_srgb,var(--card)_94%,var(--primary))]">
+          <CardContent className="flex flex-col gap-1">
+            <h2 className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+              <Wallet className="size-4 shrink-0 text-primary" aria-hidden />
+              Total balance
+            </h2>
+            <span className={`text-[clamp(1.75rem,3.3vw,2.5rem)] leading-tight font-bold tracking-[-0.03em] tabular-nums [overflow-wrap:anywhere] ${balance < 0 ? "text-expense" : ""}`}>
               {formatPeso(balance)}
             </span>
-            <Link href="/settings/accounts" className="relative inline-flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-              Across {activeAccounts.length} {activeAccounts.length === 1 ? "account" : "accounts"}
+            <Link
+              href="/settings/accounts"
+              className="-my-2 inline-flex min-h-11 w-fit items-center gap-0.5 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {activeAccounts.length === 0
+                ? "Add an account"
+                : `Across ${activeAccounts.length} ${activeAccounts.length === 1 ? "account" : "accounts"}`}
               <ChevronRight className="size-3.5" aria-hidden />
             </Link>
             {overview.countOwed && hasOwed && (
-              <span className="pb-1 text-xs text-muted-foreground">Includes pending settle-ups</span>
+              <span className="pt-1 text-xs text-muted-foreground">Includes pending settle-ups</span>
             )}
-            <div className="mt-1 flex items-center justify-between gap-2 border-t pt-2 text-sm">
-              <span className="text-muted-foreground">Net this month</span>
-              <span className={`font-semibold tabular-nums ${net < 0 ? "text-expense" : "text-income"}`}>
-                {formatSignedPeso(Math.abs(net), net < 0 ? "out" : "in")}
-              </span>
-            </div>
-            {billsLeft > 0 && (
-              <div className="flex items-center justify-between gap-2 text-sm">
-                <Link href="/bills" className="text-muted-foreground underline-offset-4 hover:underline">
-                  After bills
+            <dl className="mt-2.5 flex flex-col gap-0.5 border-t border-foreground/10 pt-2 text-sm">
+              <div>
+                <Link
+                  href="/transactions"
+                  className="-mx-2 flex min-h-9 items-center justify-between gap-2 rounded-lg px-2 py-1 transition-colors hover:bg-foreground/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                >
+                  <dt className="inline-flex items-center gap-1 text-muted-foreground">
+                    Net this month
+                    <ChevronRight className="size-3.5 opacity-60" aria-hidden />
+                  </dt>
+                  <dd
+                    className={`font-semibold tabular-nums ${
+                      net === 0 ? "text-muted-foreground" : net < 0 ? "text-expense" : "text-income"
+                    }`}
+                  >
+                    {net === 0 ? formatPeso(0) : formatSignedPeso(Math.abs(net), net < 0 ? "out" : "in")}
+                  </dd>
                 </Link>
-                <span className={`font-semibold tabular-nums ${balance - billsLeft < 0 ? "text-expense" : ""}`}>
-                  {formatPeso(balance - billsLeft)}
+              </div>
+              {billsLeft > 0 && (
+                <div>
+                  <Link
+                    href="/bills"
+                    className="-mx-2 flex min-h-9 items-center justify-between gap-2 rounded-lg px-2 py-1 transition-colors hover:bg-foreground/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <dt className="inline-flex items-center gap-1 text-muted-foreground">
+                      After bills
+                      <ChevronRight className="size-3.5 opacity-60" aria-hidden />
+                    </dt>
+                    <dd className={`font-semibold tabular-nums ${balance - billsLeft < 0 ? "text-expense" : ""}`}>
+                      {formatPeso(balance - billsLeft)}
+                    </dd>
+                  </Link>
+                </div>
+              )}
+            </dl>
+            {(hasOwed || overview.countOwed) && (
+              <div className="pt-1">
+                <label className="flex cursor-pointer items-center justify-between gap-2 text-sm">
+                  <span className="text-muted-foreground">
+                    Count settle-ups{" "}
+                    <span className="tabular-nums">
+                      ({formatSignedPeso(Math.abs(owedToYou - youOwe), owedToYou >= youOwe ? "in" : "out")})
+                    </span>
+                  </span>
+                  <Switch
+                    checked={overview.countOwed}
+                    onCheckedChange={(on) => void setMeta("countOwed", on)}
+                    aria-describedby="settle-ups-hint"
+                  />
+                </label>
+                <span id="settle-ups-hint" className="sr-only">
+                  Adds what friends owe you to the balance, and subtracts what you owe.
                 </span>
               </div>
-            )}
-            {(hasOwed || overview.countOwed) && (
-              <label className="flex items-center justify-between gap-2 text-sm">
-                <span className="text-muted-foreground">
-                  Count settle-ups{" "}
-                  <span className="tabular-nums">
-                    ({formatSignedPeso(Math.abs(owedToYou - youOwe), owedToYou >= youOwe ? "in" : "out")})
-                  </span>
-                </span>
-                <Switch
-                  checked={overview.countOwed}
-                  onCheckedChange={(on) => void setMeta("countOwed", on)}
-                  aria-label="Add what friends owe you to the balance, and take off what you owe"
-                />
-              </label>
             )}
           </CardContent>
         </Card>
@@ -367,22 +423,46 @@ function Dashboard({ overview }: { overview: Overview }) {
               href="/bills"
               title="Bills"
               icon={ReceiptText}
-              value={!hasBills ? "Add a bill" : billsLeft > 0 ? formatPeso(billsLeft) : "All paid"}
-              detail={billsToConfirm > 0 ? `${billsToConfirm} due or overdue` : billsLeft > 0 ? "Left to pay" : undefined}
-              preview={nextBill && (
-                <span className="flex min-w-0 items-center gap-2">
-                  <CategoryIcon
-                    category={categories.find((category) => category.id === nextBill.bill.category_id) ?? nextBill.bill}
-                    size="sm"
-                  />
-                  <span className="flex min-w-0 flex-col gap-0.5 text-xs leading-tight">
-                    <span className="truncate font-medium">{nextBill.bill.name}</span>
-                    <span className={nextBill.status === "overdue" ? "text-expense" : "text-muted-foreground"}>
-                      {nextBill.status === "overdue" ? "Overdue" : nextBill.status === "due" ? "Due today" : formatDay(nextBill.dueOn, today)}
-                    </span>
+              value={
+                !hasBills
+                  ? "Add a bill"
+                  : billsLeft > 0
+                    ? formatPeso(billsLeft)
+                    : nextBill
+                      ? formatPeso(nextBill.bill.amount, { whole: true })
+                      : "All paid"
+              }
+              detail={
+                billsToConfirm > 0
+                  ? `${billsToConfirm} due or overdue`
+                  : billsLeft > 0
+                    ? "Left to pay"
+                    : nextBill
+                      ? "Next upcoming"
+                      : undefined
+              }
+              preview={
+                overview.upcomingBills.length > 0 && (
+                  <span className="flex min-w-0 flex-col gap-1.5">
+                    {overview.upcomingBills.slice(0, 2).map((due) => (
+                      <span key={`${due.bill.id}:${due.month}`} className="flex min-w-0 items-center gap-1.5">
+                        <CategoryIcon
+                          category={categories.find((category) => category.id === due.bill.category_id) ?? due.bill}
+                          size="xs"
+                          bare
+                          className="size-4"
+                        />
+                        <span className="flex min-w-0 flex-1 flex-col text-xs leading-tight">
+                          <span className="truncate font-medium">{due.bill.name}</span>
+                          <span className={due.status === "overdue" ? "text-[11px] text-expense" : "text-[11px] text-muted-foreground"}>
+                            {due.status === "overdue" ? "Overdue" : due.status === "due" ? "Due today" : formatDay(due.dueOn, today)}
+                          </span>
+                        </span>
+                      </span>
+                    ))}
                   </span>
-                </span>
-              )}
+                )
+              }
             />
           ),
         }}
@@ -396,13 +476,14 @@ function Dashboard({ overview }: { overview: Overview }) {
               action={
                 <Link href="/transactions" className={linkClass}>
                   See all
+                  <ChevronRight className="size-3.5" aria-hidden />
                 </Link>
               }
             >
               {recent.length > 0 ? (
                 <RecentTransactionList transactions={recent} accounts={accounts} categories={categories} today={today} />
               ) : (
-                <p className="text-muted-foreground">Nothing logged yet. Tap + to add your first entry.</p>
+                <p className="text-sm text-muted-foreground">Nothing logged yet. Add your first entry to see it here.</p>
               )}
             </DashboardSectionCard>
           ),
@@ -412,14 +493,23 @@ function Dashboard({ overview }: { overview: Overview }) {
               section="budgets"
               contentClassName="flex flex-col gap-4"
               action={
-                <Link href="/budgets" className={linkClass}>
-                  Manage
-                </Link>
+                <div className="flex items-center gap-1.5">
+                  <BudgetVisualToggle value={overview.budgetVisual} />
+                  <Link href="/budgets" className={linkClass}>
+                    Manage
+                    <ChevronRight className="size-3.5" aria-hidden />
+                  </Link>
+                </div>
               }
             >
-              {budget.lines.slice(0, 5).map((line) => (
-                <BudgetBar key={line.categoryId} line={line} category={categories.find((c) => c.id === line.categoryId)} />
-              ))}
+              <BudgetLimitsView
+                lines={budget.lines.slice(0, 5)}
+                categories={categories}
+                visual={overview.budgetVisual}
+                transactions={monthSpending}
+                accounts={accounts}
+                today={today}
+              />
             </DashboardSectionCard>
           ),
           accounts: (
@@ -432,8 +522,10 @@ function Dashboard({ overview }: { overview: Overview }) {
             >
               {activeAccounts.length > 0 ? (
                 <ul className="grid gap-2 @lg/accounts:grid-cols-2">
-                  {activeAccounts.map((account) => (
-                    <li key={account.id} className="min-w-0">
+                  {activeAccounts.map((account, index) => {
+                    const spanFull = activeAccounts.length % 2 === 1 && index === activeAccounts.length - 1;
+                    return (
+                    <li key={account.id} className={`min-w-0${spanFull ? " @lg/accounts:col-span-2" : ""}`}>
                       <Link
                         href={{ pathname: "/transactions", query: { account: account.id } }}
                         className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-lg bg-muted/55 px-2.5 py-2 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary"
@@ -449,7 +541,8 @@ function Dashboard({ overview }: { overview: Overview }) {
                         <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
                       </Link>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               ) : (
                 <p className="text-sm text-muted-foreground">No active accounts.</p>
@@ -465,9 +558,9 @@ function Dashboard({ overview }: { overview: Overview }) {
 function DashboardSkeleton() {
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-28" />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.15fr]">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-36" />
         ))}
       </div>
       <Skeleton className="h-80" />

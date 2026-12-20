@@ -1,18 +1,8 @@
 import Image from "next/image";
 import { Wallet } from "lucide-react";
 import { AccountIcon } from "@/components/finance/category-icon";
+import { findAccountMark } from "@/lib/finance/account-providers";
 import type { Account } from "@/lib/finance/types";
-
-const marks = new Map([
-  ["bdo", "bdo.svg"],
-  ["bpi", "bpi.svg"],
-  ["gcash", "gcash.svg"],
-  ["maya", "maya.svg"],
-  ["paymaya", "maya.svg"],
-  ["unionbank", "unionbank.svg"],
-  ["rcbc", "rcbc.svg"],
-  ["maribank", "maribank.png"],
-]);
 
 export function DashboardAccountMark({ account }: { account: Pick<Account, "name" | "kind"> }) {
   if (account.kind === "cash") {
@@ -23,18 +13,17 @@ export function DashboardAccountMark({ account }: { account: Pick<Account, "name
     );
   }
 
-  const name = account.name.trim().toLowerCase().replace(/[\s-]/g, "");
-  const mark = marks.get(name);
-  if (!mark) return <AccountIcon kind={account.kind} />;
+  const found = findAccountMark(account.name);
+  if (!found) return <AccountIcon kind={account.kind} />;
 
   return (
     <Image
-      src={`/account-marks/${mark}`}
+      src={`/account-marks/${found.mark}`}
       alt=""
       width={32}
       height={32}
       unoptimized
-      className={`size-8 object-contain ${name === "unionbank" ? "" : "p-1"} ${name === "bdo" ? "dark:brightness-150" : ""}`}
+      className={`size-8 object-contain ${found.key === "unionbank" ? "" : "p-1"} ${found.key === "bdo" ? "dark:brightness-150" : ""}`}
     />
   );
 }

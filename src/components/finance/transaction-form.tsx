@@ -170,7 +170,7 @@ export function TransactionForm({
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 sm:gap-6">
         {initial && <input type="hidden" name="id" value={initial.id} />}
         <input type="hidden" name="type" value={type} />
         <input type="hidden" name="categoryId" value={type === "transfer" ? "" : categoryId} />
@@ -236,7 +236,7 @@ export function TransactionForm({
           </div>
         )}
 
-        <FieldGroup>
+        <FieldGroup className="gap-3.5 sm:gap-5">
           <Field>
             <FieldLabel htmlFor="amount" className={cn(labelClass, "mx-auto")}>
               Amount
@@ -244,7 +244,7 @@ export function TransactionForm({
             <div className="flex items-center justify-center gap-1">
               <span
                 className={cn(
-                  "text-3xl font-bold",
+                  "text-2xl font-bold sm:text-3xl",
                   type === "expense" && "text-expense",
                   type === "income" && "text-income",
                 )}
@@ -261,7 +261,7 @@ export function TransactionForm({
                 defaultValue={initial ? toInputValue(initial.amount) : ""}
                 autoFocus={!initial}
                 required
-                className={cn(amountInputClass, "max-w-56")}
+                className={cn(amountInputClass, "h-11 max-w-48 text-2xl sm:h-14 sm:max-w-56 sm:text-3xl")}
               />
             </div>
             {calculation !== null && (
@@ -281,24 +281,24 @@ export function TransactionForm({
           {type !== "transfer" && (
             <Field>
               <FieldLabel className={labelClass}>Category</FieldLabel>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto pr-0.5 sm:max-h-none sm:gap-2">
                 {choices.map((c) => (
                   <button
                     key={c.id}
                     type="button"
                     aria-pressed={categoryId === c.id}
                     onClick={() => setCategoryId(c.id)}
-                    className="flex items-center gap-2 rounded-lg border border-input py-1.5 pr-3 pl-1.5 text-sm font-medium transition-colors hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                    className="flex max-w-full items-center gap-1.5 rounded-lg border border-input py-1 pr-2.5 pl-1 text-left text-xs font-medium transition-colors hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground sm:gap-2 sm:py-1.5 sm:pr-3 sm:pl-1.5 sm:text-sm"
                   >
                     <CategoryIcon category={c} size="xs" />
-                    {c.name}
+                    <span className="wrap-anywhere">{c.name}</span>
                   </button>
                 ))}
               </div>
             </Field>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <Field>
               <FieldLabel htmlFor="accountId" className={labelClass}>
                 {type === "transfer" ? "From" : type === "income" ? "Into" : "Paid from"}
@@ -382,13 +382,13 @@ export function TransactionForm({
               maxLength={200}
               placeholder={type === "expense" ? "e.g. Market run" : "Add a note"}
               defaultValue={initial?.note ?? ""}
-              className="min-h-20 bg-secondary text-base"
+              className="min-h-12 bg-secondary py-2 text-base sm:min-h-20"
             />
           </Field>
 
           <FieldError>{error}</FieldError>
 
-          <Button type="submit" size="lg" disabled={isPending || activeAccounts.length === 0} className={submitClass}>
+          <Button type="submit" size="lg" disabled={isPending || activeAccounts.length === 0} className={cn(submitClass, "h-11 sm:h-12")}>
             {isPending ? "Saving…" : initial ? "Save changes" : `Save ${type}`}
           </Button>
         </FieldGroup>

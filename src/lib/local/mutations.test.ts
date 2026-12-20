@@ -7,8 +7,10 @@ import { accountBalances } from "@/lib/finance/balances";
 import { personBalances, spendingView } from "@/lib/finance/splits";
 import { planTarsiImport, readTarsiBackup } from "@/lib/import/tarsi";
 import {
+  addAccount,
   addSplitPerson,
   completeSetup,
+  deleteAccount,
   deleteSplitEntry,
   deleteTransaction,
   editPayback,
@@ -19,6 +21,7 @@ import {
   ME as YOU,
   removeMember,
   removeSplitPerson,
+  saveBill,
   saveBudget,
   saveSplitBill,
   savePreset,
@@ -537,5 +540,116 @@ describe("importTarsi (replace)", () => {
     await importTarsi(plan);
     const load = (await db.transactions.toArray()).find((t) => t.note === "Load")!;
     expect(load).toMatchObject({ type: "expense", amount: 4950, occurred_on: "2026-10-03", created_at: "2026-10-03T01:00:00.000Z" });
+  });
+});
+
+describe("utang trackers & tracker-only mode", () => {
+  it("creates an utang tracker and logs repayments in tracker-only mode without touching transactions", async () => {
+    const res = await saveTracker({
+      kind: "utang",
+      name: "Emergency cash",
+      target: "1500",
+      targetDate: "2026-12-31",
+      recordInLedger: false,
+      utangDirection: "lent",
+      utangPerson: "Marco",
+    });
+    expect(res.error).toBeUndefined();
+    const tracker = (await db.trackers.get(res.id!))!;
+    expect(tracker.kind).toBe("utang");
+    expect(tracker.record_in_ledger).toBe(false);
+    expect(tracker.utang_direction).toBe("lent");
+    expect(tracker.utang_person).toBe("Marco");
+
+    const payRes = await saveTrackerEntry({
+      trackerId: tracker.id,
+      type: "settle_in",
+      amount: "500",
+      accountId: "",
+      occurredOn: "2026-12-19",
+      note: "Partial payment",
+    });
+    expect(payRes).toEqual({});
+    expect(await db.transactions.count()).toBe(0);
+    expect(await db.tracker_entries.count()).toBe(1);
+  });
+
+  it("skips creating transactions on split trackers when recordInLedger is false", async () => {
+    const { id: trackerId } = await saveTracker({
+      kind: "split",
+      name: "Team lunch",
+      target: "",
+      targetDate: "",
+      recordInLedger: false,
+    });
+    await addSplitPerson(trackerId!, "Ana");
+    const ana = (await db.split_people.toArray()).find((p) => p.tracker_id === trackerId)!;
+
+    const billRes = await saveSplitBill({
+      trackerId: trackerId!,
+      note: "Pizza",
+      amount: "1000",
+      occurredOn: "2026-12-19",
+      categoryId: "food",
+      paidBy: YOU,
+      accountId: "",
+      participants: [YOU, ana.id],
+      mode: "equal",
+    });
+    expect(billRes).toEqual({});
+    expect(await db.transactions.count()).toBe(0);
+    expect(await db.split_shares.count()).toBe(1);
+  });
+});
+
+describe("deleteAccount", () => {
+  it("blocks deleting an account with a non-zero balance or the last active account", async () => {
+    await addAccount("GCash", "ewallet", "500");
+    const gcash = (await db.accounts.toArray()).find((a) => a.name === "GCash")!;
+
+    expect((await deleteAccount(gcash.id)).error).toMatch(/Empty GCash first/);
+
+    await saveTransaction({
+      type: "expense",
+      amount: "500",
+      accountId: gcash.id,
+      toAccountId: "",
+      categoryId: "food",
+      occurredOn: "2026-12-18",
+      note: "Spent all",
+    });
+
+    expect(await deleteAccount(gcash.id)).toEqual({});
+    expect((await db.accounts.get(gcash.id))?.deleted_at).not.toBeNull();
+
+    expect((await deleteAccount("cash")).error).toMatch(/Keep at least one active account/);
+  });
+
+  it("clears default account_id on bills and presets while keeping transactions", async () => {
+    await addAccount("BDO", "bank", "");
+    const bdo = (await db.accounts.toArray()).find((a) => a.name === "BDO")!;
+    await saveBill({
+      name: "Internet",
+      amount: "1500",
+      categoryId: "food",
+      accountId: bdo.id,
+      dueDay: 15,
+      startsOn: "2026-12-01",
+      payments: "",
+    });
+    await savePreset({
+      name: "Coffee",
+      type: "expense",
+      amount: "150",
+      accountId: bdo.id,
+      categoryId: "food",
+      trackerId: "",
+    });
+
+    expect(await deleteAccount(bdo.id)).toEqual({});
+    const bill = (await db.bills.toArray())[0]!;
+    const preset = (await db.presets.toArray())[0]!;
+    expect(bill.account_id).toBeNull();
+    expect(preset.account_id).toBeNull();
   });
 });

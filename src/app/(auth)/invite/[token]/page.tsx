@@ -33,7 +33,13 @@ function Invite() {
   const open = (trackerId: string) =>
     startTransition(async () => {
       // The tracker's rows are older than this device's sync cursor; pull them from the start
-      await db.meta.bulkDelete(["cursor:trackers", "cursor:tracker_members"]);
+      await db.meta.bulkDelete([
+        "cursor:trackers",
+        "cursor:tracker_members",
+        "cursor:tracker_entries",
+        "cursor:split_people",
+        "cursor:split_shares",
+      ]);
       router.push(`/trackers/view?id=${trackerId}`);
     });
 

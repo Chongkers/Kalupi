@@ -115,7 +115,13 @@ export function splitEntries(
     let entry = entries.get(key);
     if (!entry) {
       const kind: SplitEntry["kind"] = !t
-        ? "they-paid"
+        ? s.note?.endsWith("paid you back")
+          ? "paid-you-back"
+          : s.note?.startsWith("You paid ")
+            ? "you-paid-back"
+            : s.amount > 0
+              ? "you-paid"
+              : "they-paid"
         : t.type === "settle_in"
           ? "paid-you-back"
           : t.type === "settle_out"
@@ -127,8 +133,8 @@ export function splitEntries(
         note: t?.note ?? s.note,
         occurred_on: t?.occurred_on ?? s.occurred_on,
         created_at: t?.created_at ?? s.created_at,
-        amount: t ? t.amount : -s.amount,
-        yourShare: kind === "they-paid" ? -s.amount : kind === "you-paid" ? t!.amount : null,
+        amount: t ? t.amount : Math.abs(s.amount),
+        yourShare: kind === "they-paid" ? -s.amount : kind === "you-paid" && t ? t.amount : null,
         accountId: t?.account_id ?? null,
         people: [],
       };

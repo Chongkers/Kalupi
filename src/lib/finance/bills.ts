@@ -90,6 +90,54 @@ export function billsDue(bills: Bill[], payments: BillPayment[], today: DateStri
 /** Bills waiting to be confirmed (due today or overdue). */
 export const needsConfirming = (dues: BillDue[]) => dues.filter((d) => d.status === "due" || d.status === "overdue");
 
+/**
+ * Next `limit` open/upcoming bills starting from this month (and last month's overdue ones).
+ * If fewer than `limit` are left this month (e.g. all paid or none due this month), looks ahead
+ * up to `lookaheadMonths` months so the dashboard always shows what's coming up next.
+ */
+export function nextUpcomingBills(
+  bills: Bill[],
+  payments: BillPayment[],
+  today: DateString,
+  limit = 3,
+  lookaheadMonths = 12,
+): BillDue[] {
+  const current = monthStart(today);
+  const byKey = new Map(payments.map((p) => [`${p.bill_id}:${p.month}`, p]));
+  const openNow = billsDue(bills, payments, today).filter((d) => d.status !== "paid" && d.status !== "skipped");
+  const seen = new Set(openNow.map((d) => `${d.bill.id}:${d.month}`));
+  const result: BillDue[] = [...openNow];
+
+  if (result.length < limit) {
+    const future: BillDue[] = [];
+    for (let ahead = 1; ahead <= lookaheadMonths; ahead++) {
+      const month = addMonths(current, ahead);
+      for (const bill of bills) {
+        if (!isDueIn(bill, month)) continue;
+        const key = `${bill.id}:${month}`;
+        if (seen.has(key)) continue;
+        const payment = byKey.get(key) ?? null;
+        if (payment) continue;
+        seen.add(key);
+        const dueOn = dueDateIn(bill.due_day, month);
+        future.push({
+          bill,
+          month,
+          dueOn,
+          status: "upcoming",
+          daysAway: daysBetween(today, dueOn),
+          payment: null,
+        });
+      }
+      if (result.length + future.length >= limit) break;
+    }
+    future.sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.bill.name.localeCompare(b.bill.name));
+    result.push(...future);
+  }
+
+  return result.slice(0, limit);
+}
+
 /** Money still owed on bills this month and earlier: for "After bills" and "Safe to spend". */
 export function unpaidTotal(dues: BillDue[]): number {
   return dues.filter((d) => d.status === "due" || d.status === "overdue" || d.status === "upcoming").reduce((sum, d) => sum + d.bill.amount, 0);
@@ -98,6 +146,11 @@ export function unpaidTotal(dues: BillDue[]): number {
 /** For installments: the last month when it ends after `count` payments starting in `startMonth`. */
 export function endAfterPayments(startMonth: DateString, count: number): DateString {
   return addMonths(monthStart(startMonth), Math.max(1, count) - 1);
+}
+
+/** Whether the bill is a single one-time bill (starts_on and ends_on in the same month). */
+export function isOneTimeBill(bill: Pick<Bill, "starts_on" | "ends_on">): boolean {
+  return bill.ends_on !== null && monthStart(bill.starts_on) === monthStart(bill.ends_on);
 }
 
 /** How many payments are left, counting this month if it isn't settled yet; null = no end. */

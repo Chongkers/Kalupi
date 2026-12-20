@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { Archive, ArchiveRestore, Pencil } from "lucide-react";
+import { Archive, ArchiveRestore, Pencil, Trash2 } from "lucide-react";
+import { ConfirmButton } from "@/components/trackers/confirm-button";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,8 @@ export function ManageRow({
   locked,
   rename,
   setArchived,
+  onDelete,
+  deleteDescription,
 }: {
   id: string;
   name: string;
@@ -30,6 +33,8 @@ export function ManageRow({
   locked?: boolean;
   rename: (id: string, name: string) => Promise<ManageState>;
   setArchived: (id: string, archived: boolean) => Promise<ManageState>;
+  onDelete?: (id: string) => Promise<ManageState>;
+  deleteDescription?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [state, formAction, isSaving] = useActionState(async (_prev: ManageState, formData: FormData) => {
@@ -81,6 +86,18 @@ export function ManageRow({
               >
                 {archived ? <ArchiveRestore /> : <Archive />}
               </Button>
+              {onDelete && (
+                <ConfirmButton
+                  size="icon"
+                  label={`Delete ${name}`}
+                  icon={<Trash2 />}
+                  title={`Delete ${name}?`}
+                  description={deleteDescription ?? "This removes it from your list."}
+                  confirm="Delete"
+                  destructive
+                  action={() => onDelete(id)}
+                />
+              )}
             </>
           )}
         </div>

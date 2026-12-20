@@ -151,20 +151,23 @@ export function DashboardSectionCard({
   return (
     <Card className={cn(className, collapsed && "md:gap-0")}>
       <CardHeader className="md:items-center md:gap-x-2">
-        <CardTitle className="text-lg font-semibold">{title}</CardTitle>
-        <CardAction className="flex items-center gap-1 md:-my-2 md:self-center">
+        <CardTitle className="text-base font-semibold tracking-tight">
+          <h2>{title}</h2>
+        </CardTitle>
+        <CardAction className="flex items-center gap-0.5 md:-my-2 md:self-center">
           {action}
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="hidden size-11 md:inline-flex"
+            className="hidden size-9 text-muted-foreground/70 hover:text-foreground md:inline-flex"
             aria-label={`${collapsed ? "Expand" : "Collapse"} ${title}`}
+            title={collapsed ? `Expand ${title}` : `Collapse ${title}`}
             aria-expanded={!collapsed}
             aria-controls={contentId}
             onClick={() => setCollapsed(value => !value)}
           >
-            {collapsed ? <ChevronDown aria-hidden /> : <ChevronUp aria-hidden />}
+            {collapsed ? <ChevronDown className="size-4" aria-hidden /> : <ChevronUp className="size-4" aria-hidden />}
           </Button>
         </CardAction>
       </CardHeader>

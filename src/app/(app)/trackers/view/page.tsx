@@ -11,6 +11,7 @@ import { MemberAvatar, Milestones, ProgressRing } from "@/components/trackers/pr
 import { ConfirmButton } from "@/components/trackers/confirm-button";
 import { SplitTracker } from "@/components/trackers/split-tracker";
 import { TrackerForm } from "@/components/trackers/tracker-form";
+import { UtangTracker } from "@/components/trackers/utang-tracker";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -19,7 +20,7 @@ import { formatDay } from "@/lib/dates";
 import { daysUntil, monthlyNeeded } from "@/lib/finance/trackers";
 import type { Transaction } from "@/lib/finance/types";
 import { useOverview, useTrackers, type GoalTrackerView, type TrackerView } from "@/lib/local/hooks";
-import { deleteTransaction, leaveTracker, removeMember, setTrackerArchived } from "@/lib/local/mutations";
+import { deleteTrackerEntry, leaveTracker, removeMember, setTrackerArchived } from "@/lib/local/mutations";
 import { createInviteLink, shareLink } from "@/lib/trackers/invites";
 import { formatPeso } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -151,7 +152,7 @@ function GoalTracker({ tracker, today }: { tracker: GoalTrackerView; today: stri
                           description="The tracker total and your available balance will update."
                           confirm="Delete"
                           destructive
-                          action={() => deleteTransaction(e.id)}
+                          action={() => deleteTrackerEntry(e.id)}
                         />
                       )}
                     </li>
@@ -276,6 +277,7 @@ function GoalTracker({ tracker, today }: { tracker: GoalTrackerView; today: stri
               today={today}
               initial={entry.initial}
               defaultType={entry.type}
+              recordInLedger={tracker.recordInLedger}
               onSaved={() => {
                 setEntry(null);
                 toast.success("Saved");
@@ -316,6 +318,8 @@ function TrackerPage() {
   }
   return tracker.kind === "split" ? (
     <SplitTracker tracker={tracker} today={data.today} />
+  ) : tracker.kind === "utang" ? (
+    <UtangTracker tracker={tracker} today={data.today} />
   ) : (
     <GoalTracker tracker={tracker} today={data.today} />
   );

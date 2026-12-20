@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { monthEnd, monthStart, today, type DateString } from "@/lib/dates";
 import { accountBalances, availableBalance } from "@/lib/finance/balances";
-import { billsDue } from "@/lib/finance/bills";
+import { billsDue, nextUpcomingBills } from "@/lib/finance/bills";
 import { DEFAULT_PRESET_ORDER, isPresetOrder, orderPresets } from "@/lib/finance/presets";
 import { summarizeBudget } from "@/lib/finance/budget";
 import { owedTotals, personBalances, spendingView, splitEntries } from "@/lib/finance/splits";
@@ -24,7 +24,19 @@ export function useOverview() {
   return useLiveQuery(async () => {
     const now = today();
     const month = monthStart(now);
-    const [accountRows, categoryRows, transactionRows, budgets, presetRows, shareRows, billRows, billPaymentRows, savedOrder, countOwed] = await Promise.all([
+    const [
+      accountRows,
+      categoryRows,
+      transactionRows,
+      budgets,
+      presetRows,
+      shareRows,
+      billRows,
+      billPaymentRows,
+      savedOrder,
+      countOwed,
+      savedBudgetVisual,
+    ] = await Promise.all([
       db.accounts.toArray(),
       db.categories.toArray(),
       db.transactions.toArray(),
@@ -35,6 +47,7 @@ export function useOverview() {
       db.bill_payments.toArray(),
       getMeta("presetOrder"),
       getMeta<boolean>("countOwed"),
+      getMeta<"bars" | "dials">("budgetVisual"),
     ]);
 
     const accounts: Account[] = live(accountRows).sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -82,6 +95,10 @@ export function useOverview() {
       bills: live(billRows).sort((a, b) => a.due_day - b.due_day || a.name.localeCompare(b.name)),
       /** This month's bills (and last month's unconfirmed ones) with their status */
       billDues: billsDue(live(billRows), live(billPaymentRows), now),
+      /** Next 3 upcoming/open bills, looking ahead into future months if this month is clear */
+      upcomingBills: nextUpcomingBills(live(billRows), live(billPaymentRows), now, 3),
+      /** Budget category limit visualization preference ("bars" | "dials") */
+      budgetVisual: (savedBudgetVisual === "dials" ? "dials" : "bars") as "bars" | "dials",
     };
   });
 }
@@ -142,10 +159,11 @@ export function useTrackers() {
   return useLiveQuery(async () => {
     const owner = await getMeta<{ userId: string }>("owner");
     const me = owner?.userId ?? "";
-    const [trackerRows, memberRows, transactionRows, progress, peopleRows, shareRows] = await Promise.all([
+    const [trackerRows, memberRows, transactionRows, trackerEntryRows, progress, peopleRows, shareRows] = await Promise.all([
       db.trackers.toArray(),
       db.tracker_members.toArray(),
       db.transactions.toArray(),
+      db.tracker_entries.toArray(),
       getMeta<ProgressRow[]>("trackerProgress"),
       db.split_people.toArray(),
       db.split_shares.toArray(),
@@ -153,16 +171,28 @@ export function useTrackers() {
     const members = live(memberRows);
     const mine = new Map(members.filter((m) => m.user_id === me).map((m) => [m.tracker_id, m.role]));
     const entries = live(transactionRows).filter((t) => t.tracker_id && t.user_id === me);
+    const trackerOnlyEntries = live(trackerEntryRows);
     const shares = live(shareRows);
 
     const trackers = live(trackerRows)
       .filter((t) => mine.has(t.id))
       .sort((a, b) => a.created_at.localeCompare(b.created_at))
       .map((t) => {
-        const common = { ...t, archived: !!t.archived_at, myRole: mine.get(t.id)! };
-        const myEntries = entries
+        const recordInLedger = t.record_in_ledger !== false;
+        const common = { ...t, recordInLedger, archived: !!t.archived_at, myRole: mine.get(t.id)! };
+        const ledgerEntries = entries.filter((e) => e.tracker_id === t.id);
+        const localOnly = trackerOnlyEntries
           .filter((e) => e.tracker_id === t.id)
-          .sort((a, b) => b.occurred_on.localeCompare(a.occurred_on) || b.created_at.localeCompare(a.created_at));
+          .map((e) => ({
+            ...e,
+            account_id: "",
+            to_account_id: null,
+            category_id: null,
+            source: "manual" as const,
+          }));
+        const myEntries = [...ledgerEntries, ...localOnly].sort(
+          (a, b) => b.occurred_on.localeCompare(a.occurred_on) || b.created_at.localeCompare(a.created_at),
+        );
 
         if (t.kind === "split") {
           const trackerShares = shares.filter((s) => s.tracker_id === t.id);
@@ -171,7 +201,7 @@ export function useTrackers() {
           const everyone = peopleRows.filter((p) => p.tracker_id === t.id);
           const people = live(everyone)
             .sort((a, b) => a.created_at.localeCompare(b.created_at))
-            .map((p) => ({ id: p.id, name: p.name, balance: balances.get(p.id) ?? 0 }));
+            .map((p) => ({ id: p.id, name: p.name, memberUserId: p.member_user_id ?? null, balance: balances.get(p.id) ?? 0 }));
           return {
             ...common,
             kind: "split" as const,
@@ -182,7 +212,27 @@ export function useTrackers() {
           };
         }
 
-        const { members: people, total } = trackerMembers(t.id, me, members, progress ?? [], entries);
+        if (t.kind === "utang") {
+          const direction = t.utang_direction ?? "lent";
+          const person = t.utang_person ?? t.name;
+          const principal = t.target_amount ?? 0;
+          const paid = myEntries.reduce((sum, e) => sum + e.amount, 0);
+          const remaining = Math.max(0, principal - paid);
+          return {
+            ...common,
+            kind: "utang" as const,
+            direction,
+            person,
+            principal,
+            paid,
+            remaining,
+            settled: remaining === 0,
+            myEntries,
+          };
+        }
+
+        const goalEntries = recordInLedger ? entries : [...entries, ...localOnly];
+        const { members: people, total } = trackerMembers(t.id, me, members, progress ?? [], goalEntries);
         return {
           ...common,
           kind: "goal" as const,
@@ -199,3 +249,4 @@ export function useTrackers() {
 export type TrackerView = NonNullable<ReturnType<typeof useTrackers>>["trackers"][number];
 export type GoalTrackerView = Extract<TrackerView, { kind: "goal" }>;
 export type SplitTrackerView = Extract<TrackerView, { kind: "split" }>;
+export type UtangTrackerView = Extract<TrackerView, { kind: "utang" }>;

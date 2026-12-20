@@ -12,8 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatMonth, monthStart } from "@/lib/dates";
-import { paymentsLeft, scheduleLabel, unpaidTotal, type BillDue } from "@/lib/finance/bills";
+import { formatDay, formatMonth, monthStart } from "@/lib/dates";
+import { dueDateIn, isOneTimeBill, paymentsLeft, scheduleLabel, unpaidTotal, type BillDue } from "@/lib/finance/bills";
 import type { BillRow } from "@/lib/local/db";
 import { useOverview, type Overview } from "@/lib/local/hooks";
 import { setBillEnded } from "@/lib/local/mutations";
@@ -100,9 +100,26 @@ function Bills({ overview }: { overview: Overview }) {
             </CardHeader>
             <CardContent>
               {thisMonth.length === 0 ? (
-                <p className="text-muted-foreground">Nothing due this month.</p>
+                overview.upcomingBills.length > 0 ? (
+                  <div className="flex flex-col gap-2">
+                    <p className="text-xs font-medium tracking-wide text-muted-foreground">Upcoming next</p>
+                    <ul className="flex flex-col gap-0.5">
+                      {overview.upcomingBills.map((due) => (
+                        <BillDueRow
+                          key={`${due.bill.id}:${due.month}`}
+                          due={due}
+                          category={categoryById.get(due.bill.category_id)}
+                          today={today}
+                          onPayDifferently={setPaying}
+                        />
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Nothing due this month.</p>
+                )
               ) : (
-                <ul className="divide-y">
+                <ul className="flex flex-col gap-0.5">
                   {thisMonth.map((due) => (
                     <BillDueRow
                       key={`${due.bill.id}:${due.month}`}
@@ -134,8 +151,10 @@ function Bills({ overview }: { overview: Overview }) {
                           {bill.archived_at && <span className="ml-2 text-xs font-semibold uppercase text-muted-foreground">Ended</span>}
                         </span>
                         <span className="truncate text-xs text-muted-foreground">
-                          {formatPeso(bill.amount, { whole: true })} · {scheduleLabel(bill.due_day)}
-                          {left !== null && ` · ${left} ${left === 1 ? "payment" : "payments"} left`}
+                          {formatPeso(bill.amount, { whole: true })} ·{" "}
+                          {isOneTimeBill(bill)
+                            ? `One-time · ${formatDay(dueDateIn(bill.due_day, bill.starts_on), today)}`
+                            : `${scheduleLabel(bill.due_day)}${left !== null ? ` · ${left} ${left === 1 ? "payment" : "payments"} left` : ""}`}
                         </span>
                       </span>
                       <Button variant="ghost" size="icon" aria-label={`Edit ${bill.name}`} onClick={() => setEditing(bill)}>
@@ -154,8 +173,8 @@ function Bills({ overview }: { overview: Overview }) {
       <PayBillDialog due={shownPaying} accounts={accounts} onClose={closePaying} />
 
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-md">
-          <DialogHeader>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 sm:max-w-md sm:p-6 motion-reduce:animate-none">
+          <DialogHeader className="pr-8">
             <DialogTitle>{editing === "new" ? "New bill" : "Edit bill"}</DialogTitle>
           </DialogHeader>
           {editing && (
