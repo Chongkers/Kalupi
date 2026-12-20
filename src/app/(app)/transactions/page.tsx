@@ -94,12 +94,19 @@ function Transactions() {
       />
 
       {shown.length > 0 ? (
-        <TransactionList
-          transactions={shown}
-          accounts={overview.accounts}
-          categories={overview.categories}
-          today={overview.today}
-        />
+        <Card>
+          <CardContent>
+            <TransactionList
+              transactions={shown}
+              accounts={overview.accounts}
+              categories={overview.categories}
+              today={overview.today}
+              flush
+              showRowEdit={false}
+              showDailyNet
+            />
+          </CardContent>
+        </Card>
       ) : (
         <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">
           {month.length === 0 ? "Nothing logged this month yet." : "No entries match these filters."}

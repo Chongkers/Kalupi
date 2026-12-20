@@ -6,7 +6,9 @@ import {
   endAfterPayments,
   firstDueMonth,
   isDueIn,
+  isOneTimeBill,
   needsConfirming,
+  nextUpcomingBills,
   paymentsLeft,
   scheduleLabel,
   unpaidTotal,
@@ -145,5 +147,26 @@ describe("labels", () => {
     expect(scheduleLabel(22)).toBe("Every 22nd");
     expect(scheduleLabel(23)).toBe("Every 23rd");
     expect(scheduleLabel(31)).toBe("Last day of the month");
+  });
+
+  it("detects one-time bills when starts_on and ends_on are in the same month", () => {
+    expect(isOneTimeBill({ starts_on: "2026-10-01", ends_on: "2026-10-01" })).toBe(true);
+    expect(isOneTimeBill({ starts_on: "2026-10-01", ends_on: "2026-12-01" })).toBe(false);
+    expect(isOneTimeBill({ starts_on: "2026-10-01", ends_on: null })).toBe(false);
+  });
+
+  it("looks ahead into future months for nextUpcomingBills when this month has fewer than 3", () => {
+    const bills: Bill[] = [
+      { id: "rent", name: "Rent", amount: 1000000, category_id: "c1", account_id: null, due_day: 5, starts_on: "2026-10-01", ends_on: null, archived_at: null },
+      { id: "wifi", name: "Wi-Fi", amount: 150000, category_id: "c1", account_id: null, due_day: 20, starts_on: "2026-11-01", ends_on: null, archived_at: null },
+    ];
+    const payments: BillPayment[] = [{ id: "p1", bill_id: "rent", month: "2026-10-01", transaction_id: "tx1" }];
+    const upcoming = nextUpcomingBills(bills, payments, "2026-10-10", 3);
+    expect(upcoming).toHaveLength(3);
+    expect(upcoming.map((d) => `${d.bill.id}:${d.dueOn}`)).toEqual([
+      "rent:2026-11-05",
+      "wifi:2026-11-20",
+      "rent:2026-12-05",
+    ]);
   });
 });

@@ -2,11 +2,12 @@
 // rows in the outbox in one IndexedDB transaction, so the screen updates instantly (even
 // offline) and sync.ts sends them to Supabase when it can.
 import { monthStart, today, type DateString } from "@/lib/dates";
+import { accountBalances } from "@/lib/finance/balances";
 import { dueDateIn, endAfterPayments } from "@/lib/finance/bills";
 import { isColor, isIcon } from "@/lib/finance/category-style";
 import type { ImportPlan } from "@/lib/import/tarsi";
 import { personBalances, splitEvenly } from "@/lib/finance/splits";
-import { OPENING_BALANCE, type AccountKind, type CategoryKind, type TrackerKind } from "@/lib/finance/types";
+import { OPENING_BALANCE, type AccountKind, type CategoryKind, type TrackerKind, type UtangDirection } from "@/lib/finance/types";
 import { formatPeso, parseOptionalPeso, parsePeso } from "@/lib/money";
 import {
   db,
@@ -23,6 +24,7 @@ import {
   type SplitShareRow,
   type SyncedTable,
   type TableRows,
+  type TrackerEntryRow,
   type TrackerRow,
   type TransactionRow,
 } from "./db";
@@ -243,6 +245,37 @@ export async function setAccountArchived(accountId: string, archived: boolean): 
   return {};
 }
 
+/**
+ * Soft-delete an account once its balance is ₱0. Keeps past transactions intact, clears
+ * `account_id` on bills/presets that defaulted to it, and blocks deleting the last active account.
+ */
+export async function deleteAccount(accountId: string): Promise<Result> {
+  const allAccounts = live(await db.accounts.toArray());
+  const account = allAccounts.find((a) => a.id === accountId);
+  if (!account) return { error: "That account was removed." };
+
+  const activeAccounts = allAccounts.filter((a) => !a.archived_at);
+  if (!account.archived_at && activeAccounts.length <= 1) {
+    return { error: "Keep at least one active account." };
+  }
+
+  const transactions = live(await db.transactions.toArray());
+  const balance = accountBalances(transactions).get(accountId) ?? 0;
+  if (balance !== 0) {
+    return { error: `Empty ${account.name} first (${formatPeso(balance)} remaining) before deleting it.` };
+  }
+
+  const changes: Change[] = [{ table: "accounts", row: { ...account, deleted_at: nowIso() } }];
+  for (const bill of live(await db.bills.toArray())) {
+    if (bill.account_id === accountId) changes.push({ table: "bills", row: { ...bill, account_id: null } });
+  }
+  for (const preset of live(await db.presets.toArray())) {
+    if (preset.account_id === accountId) changes.push({ table: "presets", row: { ...preset, account_id: null } });
+  }
+  await write(changes);
+  return {};
+}
+
 export async function addCategory(name: string, kind: CategoryKind): Promise<Result> {
   name = name.trim();
   if (!name) return { error: "Give the category a name." };
@@ -397,24 +430,43 @@ export type TrackerInput = {
   /** Only for a new tracker; a tracker keeps its kind. Default goal. */
   kind?: TrackerKind;
   name: string;
-  /** Goals only */
+  /** Goals & Utang */
   target: string;
   targetDate: string;
+  recordInLedger?: boolean;
+  utangDirection?: UtangDirection;
+  utangPerson?: string;
 };
 
 export async function saveTracker(input: TrackerInput): Promise<Result & { id?: string }> {
   const existing = input.id ? await db.trackers.get(input.id) : undefined;
   if (input.id && (!existing || existing.deleted_at)) return { error: "That tracker was removed." };
   const kind: TrackerKind = existing ? (existing.kind ?? "goal") : (input.kind ?? "goal");
-  if (kind !== "goal" && kind !== "split") return { error: "Pick saving up or settling up." };
+  if (kind !== "goal" && kind !== "split" && kind !== "utang") return { error: "Pick saving up, settling up, or utang." };
 
   const name = input.name.trim();
-  const target = kind === "goal" ? parsePeso(input.target) : null;
+  const target = kind === "goal" || kind === "utang" ? parsePeso(input.target) : null;
   if (!name) return { error: "Give the tracker a name." };
   if (name.length > 60) return { error: "Keep the name to 60 characters or fewer." };
   if (kind === "goal" && target === null) return { error: "Enter a target, like 20000." };
+  if (kind === "utang" && target === null) return { error: "Enter the utang amount, like 1500." };
   if (input.targetDate && !/^\d{4}-\d{2}-\d{2}$/.test(input.targetDate)) return { error: "Pick a valid date." };
-  const fields = { name, target_amount: target, target_date: input.targetDate || null };
+
+  const utangPerson = kind === "utang" ? (input.utangPerson ?? "").trim() : null;
+  if (kind === "utang" && !utangPerson) return { error: "Enter who the utang is with." };
+  if (utangPerson && utangPerson.length > 60) return { error: "Keep the person name to 60 characters or fewer." };
+  const utangDirection: UtangDirection | null =
+    kind === "utang" ? (input.utangDirection ?? existing?.utang_direction ?? "lent") : null;
+  const recordInLedger = input.recordInLedger ?? existing?.record_in_ledger ?? true;
+
+  const fields = {
+    name,
+    target_amount: target,
+    target_date: input.targetDate || null,
+    record_in_ledger: recordInLedger,
+    utang_direction: utangDirection,
+    utang_person: utangPerson,
+  };
 
   if (existing) {
     await write([{ table: "trackers", row: { ...existing, ...fields } }]);
@@ -459,7 +511,7 @@ export async function setTrackerArchived(trackerId: string, archived: boolean): 
 export type TrackerEntryInput = {
   id?: string;
   trackerId: string;
-  type: "contribution" | "withdrawal";
+  type: "contribution" | "withdrawal" | "settle_in" | "settle_out";
   amount: string;
   accountId: string;
   occurredOn: string;
@@ -468,27 +520,63 @@ export type TrackerEntryInput = {
 };
 
 /**
- * Put money toward a tracker (contribution) or take it back (withdrawal). The money stays in the
- * account; it's only set aside, so it leaves your available balance (docs/erd.md).
+ * Put money toward a tracker (contribution) or take it back (withdrawal), or log an utang repayment
+ * (settle_in / settle_out). Respects `tracker.record_in_ledger`: when false, writes to `tracker_entries`
+ * instead of `transactions` so main balances and spending are untouched.
  */
 export async function saveTrackerEntry(input: TrackerEntryInput): Promise<Result> {
   const amount = parsePeso(input.amount);
   const note = input.note.trim();
-  if (input.type !== "contribution" && input.type !== "withdrawal") return { error: "Pick add or withdraw." };
+  if (input.type !== "contribution" && input.type !== "withdrawal" && input.type !== "settle_in" && input.type !== "settle_out") {
+    return { error: "Pick an entry type." };
+  }
   if (amount === null) return { error: "Enter an amount, like 500." };
-  if (!input.accountId) return { error: "Pick an account." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.occurredOn)) return { error: "Pick a date." };
   if (note.length > 200) return { error: "Keep the note to 200 characters or fewer." };
   if (!(await myRole(input.trackerId))) return { error: "You're not a member of this tracker." };
-  if ((await db.trackers.get(input.trackerId))?.kind === "split") return { error: "Add a bill or a payback instead." };
+  const tracker = await db.trackers.get(input.trackerId);
+  if (!tracker || tracker.deleted_at) return { error: "That tracker was removed." };
+  if (tracker.kind === "split") return { error: "Add a bill or a payback instead." };
 
-  const all = live(await db.transactions.toArray());
-  const existing = input.id ? all.find((t) => t.id === input.id) : undefined;
+  const recordInLedger = tracker.record_in_ledger !== false;
+  if (recordInLedger && !input.accountId) return { error: "Pick an account." };
+
+  const allTx = live(await db.transactions.toArray());
+  const allTrackerEntries = live(await db.tracker_entries.toArray());
+
+  if (!recordInLedger) {
+    const existingEntry = input.id ? allTrackerEntries.find((e) => e.id === input.id) : undefined;
+    if (input.id && !existingEntry) return { error: "This entry was deleted." };
+    if (input.type === "withdrawal") {
+      const net = allTrackerEntries
+        .filter((e) => e.tracker_id === input.trackerId && e.id !== input.id)
+        .reduce((sum, e) => sum + (e.type === "contribution" ? e.amount : e.type === "withdrawal" ? -e.amount : 0), 0);
+      if (amount > net) return { error: `You can withdraw up to ${formatPeso(Math.max(0, net))}, what you've put in.` };
+    }
+    const row: TrackerEntryRow = existingEntry
+      ? { ...existingEntry, type: input.type, amount, occurred_on: input.occurredOn, note: note || null }
+      : {
+          id: id(),
+          tracker_id: input.trackerId,
+          user_id: await userId(),
+          type: input.type,
+          amount,
+          occurred_on: input.occurredOn,
+          note: note || null,
+          created_at: nowIso(),
+          updated_at: nowIso(),
+          deleted_at: null,
+        };
+    await write([{ table: "tracker_entries", row }]);
+    return {};
+  }
+
+  const existing = input.id ? allTx.find((t) => t.id === input.id) : undefined;
   if (input.id && !existing) return { error: "This entry was deleted." };
 
   // Can't take back more than you've put in
   if (input.type === "withdrawal") {
-    const net = trackerNet(all.filter((t) => t.id !== input.id), input.trackerId);
+    const net = trackerNet(allTx.filter((t) => t.id !== input.id), input.trackerId);
     if (amount > net) return { error: `You can withdraw up to ${formatPeso(Math.max(0, net))}, what you've put in.` };
   }
 
@@ -514,6 +602,16 @@ export async function saveTrackerEntry(input: TrackerEntryInput): Promise<Result
         deleted_at: null,
       };
   await write([{ table: "transactions", row }]);
+  return {};
+}
+
+/** Delete either a ledger-linked transaction or a tracker-only entry. */
+export async function deleteTrackerEntry(entryId: string): Promise<Result> {
+  const tx = await db.transactions.get(entryId);
+  if (tx && !tx.deleted_at) return deleteTransaction(entryId);
+  const entry = await db.tracker_entries.get(entryId);
+  if (!entry || entry.deleted_at) return {};
+  await write([{ table: "tracker_entries", row: { ...entry, deleted_at: nowIso() } }]);
   return {};
 }
 
@@ -712,9 +810,28 @@ export async function saveSplitBill(input: SplitBillInput): Promise<Result> {
   };
 
   if (input.paidBy === ME) {
-    if (!input.accountId) return { error: "Pick the account you paid from." };
+    const recordInLedger = tracker.record_in_ledger !== false;
+    if (recordInLedger && !input.accountId) return { error: "Pick the account you paid from." };
     const owing = participants.filter((who) => who !== ME && shareOf.get(who)! > 0);
     if (owing.length === 0) return { error: "Nobody else is in this bill. Add it as a normal expense instead." };
+
+    if (!recordInLedger) {
+      await write(
+        owing.map((who): Change => ({
+          table: "split_shares",
+          row: {
+            ...base,
+            id: id(),
+            person_id: who,
+            transaction_id: null,
+            category_id: null,
+            paid_by_user_id: user,
+            amount: shareOf.get(who)!,
+          },
+        })),
+      );
+      return {};
+    }
 
     const expense: TransactionRow = {
       ...base,
@@ -730,7 +847,7 @@ export async function saveSplitBill(input: SplitBillInput): Promise<Result> {
       { table: "transactions", row: expense },
       ...owing.map((who): Change => ({
         table: "split_shares",
-        row: { ...base, id: id(), person_id: who, transaction_id: expense.id, category_id: null, amount: shareOf.get(who)! },
+        row: { ...base, id: id(), person_id: who, transaction_id: expense.id, category_id: null, paid_by_user_id: user, amount: shareOf.get(who)! },
       })),
     ]);
     return {};
@@ -738,7 +855,14 @@ export async function saveSplitBill(input: SplitBillInput): Promise<Result> {
 
   const mine = shareOf.get(ME) ?? 0;
   if (mine === 0) return { error: "You're not part of this bill, so there's nothing for you to pay back." };
-  const share: SplitShareRow = { ...base, id: id(), person_id: input.paidBy, transaction_id: null, category_id: category.id, amount: -mine };
+  const share: SplitShareRow = {
+    ...base,
+    id: id(),
+    person_id: input.paidBy,
+    transaction_id: null,
+    category_id: tracker.record_in_ledger !== false ? category.id : null,
+    amount: -mine,
+  };
   await write([{ table: "split_shares", row: share }]);
   return {};
 }
@@ -766,9 +890,10 @@ export async function settleUp(input: SettleInput): Promise<Result> {
   if (!tracker) return { error: "You can't settle up on this tracker." };
   const person = await db.split_people.get(input.personId);
   if (!person || person.deleted_at || person.tracker_id !== tracker.id) return { error: "Pick who you're settling with." };
+  const recordInLedger = tracker.record_in_ledger !== false;
   const amount = parsePeso(input.amount);
   if (amount === null) return { error: "Enter an amount, like 250." };
-  if (!input.accountId) return { error: "Pick an account." };
+  if (recordInLedger && !input.accountId) return { error: "Pick an account." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.occurredOn)) return { error: "Pick a date." };
 
   const balance = await balanceOf(tracker.id, person.id);
@@ -789,6 +914,18 @@ export async function settleUp(input: SettleInput): Promise<Result> {
     updated_at: nowIso(),
     deleted_at: null,
   };
+  if (!recordInLedger) {
+    const share: SplitShareRow = {
+      ...base,
+      id: id(),
+      person_id: person.id,
+      transaction_id: null,
+      category_id: null,
+      amount: theyPay ? -amount : amount,
+    };
+    await write([{ table: "split_shares", row: share }]);
+    return {};
+  }
   const payback: TransactionRow = {
     ...base,
     id: id(),

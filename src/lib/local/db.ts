@@ -1,7 +1,7 @@
 // The on-device copy of the user's data (IndexedDB via Dexie). Screens read from here,
 // writes land here first, and src/lib/local/sync.ts keeps it in step with Supabase.
 import Dexie, { type EntityTable } from "dexie";
-import type { AccountKind, CategoryKind, TrackerKind, TransactionType } from "@/lib/finance/types";
+import type { AccountKind, CategoryKind, TrackerKind, TransactionType, UtangDirection } from "@/lib/finance/types";
 
 // Columns every synced table has (docs/erd.md, Sync)
 type Synced = { updated_at: string; deleted_at: string | null };
@@ -79,6 +79,11 @@ export type TrackerRow = Synced & {
   /** null for settle-up trackers */
   target_amount: number | null;
   target_date: string | null;
+  /** Whether entries on this tracker also log to main transactions & balances (v1.0.7). Missing = true. */
+  record_in_ledger?: boolean;
+  /** For utang trackers (v1.0.7) */
+  utang_direction?: UtangDirection | null;
+  utang_person?: string | null;
   created_by: string | null;
   archived_at: string | null;
   created_at: string;
@@ -91,12 +96,13 @@ export type TrackerMemberRow = Synced & {
   joined_at: string;
 };
 
-/** Someone on a settle-up tracker. Just a name; they don't need a Kalupi account. */
+/** Someone on a settle-up tracker. Can optionally link to a Kalupi member_user_id (v1.0.7). */
 export type SplitPersonRow = Synced & {
   id: string;
   tracker_id: string;
   user_id: string;
   name: string;
+  member_user_id?: string | null;
   created_at: string;
 };
 
@@ -112,6 +118,19 @@ export type SplitShareRow = Synced & {
   person_id: string;
   transaction_id: string | null;
   category_id: string | null;
+  paid_by_user_id?: string | null;
+  amount: number;
+  occurred_on: string;
+  note: string | null;
+  created_at: string;
+};
+
+/** Tracker-only entry for Goal & Utang trackers when record_in_ledger is false (v1.0.7). */
+export type TrackerEntryRow = Synced & {
+  id: string;
+  tracker_id: string;
+  user_id: string;
+  type: "contribution" | "withdrawal" | "settle_in" | "settle_out";
   amount: number;
   occurred_on: string;
   note: string | null;
@@ -152,6 +171,7 @@ export type TableRows = {
   presets: PresetRow;
   trackers: TrackerRow;
   tracker_members: TrackerMemberRow;
+  tracker_entries: TrackerEntryRow;
   split_people: SplitPersonRow;
   split_shares: SplitShareRow;
   bills: BillRow;
@@ -166,6 +186,7 @@ export const SYNCED_TABLES: SyncedTable[] = [
   "categories",
   "trackers",
   "tracker_members",
+  "tracker_entries",
   "split_people",
   "budgets",
   "budget_items",
@@ -208,6 +229,7 @@ class KalupiDB extends Dexie {
   presets!: EntityTable<PresetRow, "id">;
   trackers!: EntityTable<TrackerRow, "id">;
   tracker_members!: Dexie.Table<TrackerMemberRow, [string, string]>;
+  tracker_entries!: EntityTable<TrackerEntryRow, "id">;
   split_people!: EntityTable<SplitPersonRow, "id">;
   split_shares!: EntityTable<SplitShareRow, "id">;
   bills!: EntityTable<BillRow, "id">;
@@ -239,6 +261,10 @@ class KalupiDB extends Dexie {
     this.version(3).stores({
       bills: "id",
       bill_payments: "id, bill_id, transaction_id",
+    });
+    // v1.0.7: tracker-only entries
+    this.version(4).stores({
+      tracker_entries: "id, tracker_id",
     });
   }
 }

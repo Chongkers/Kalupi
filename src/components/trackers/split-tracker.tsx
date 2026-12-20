@@ -3,14 +3,14 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Archive, ArchiveRestore, ArrowLeft, HandCoins, MessageCircle, Pencil, Plus, Receipt, Trash2, UserPlus } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, HandCoins, MessageCircle, Pencil, Plus, Receipt, Share2, Trash2, UserPlus } from "lucide-react";
 import { amountInputClass, inputClass, labelClass, selectClass, submitClass } from "@/components/form-styles";
 import { PageHeader } from "@/components/page-header";
 import { ConfirmButton } from "@/components/trackers/confirm-button";
 import { MemberAvatar } from "@/components/trackers/progress-ring";
 import { TrackerForm } from "@/components/trackers/tracker-form";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -31,6 +31,7 @@ import {
   settleUp,
 } from "@/lib/local/mutations";
 import { formatPeso, parsePeso, toInputValue } from "@/lib/money";
+import { createInviteLink, shareLink } from "@/lib/trackers/invites";
 import { cn } from "@/lib/utils";
 
 type Person = SplitTrackerView["people"][number];
@@ -162,7 +163,7 @@ function BillForm({
               ))}
             </NativeSelect>
           </Field>
-          {paidBy === ME ? (
+          {paidBy === ME && tracker.recordInLedger ? (
             <Field>
               <FieldLabel htmlFor="bill-account" className={labelClass}>
                 Paid from
@@ -198,7 +199,7 @@ function BillForm({
               ))}
             </NativeSelect>
           </Field>
-          {paidBy === ME && (
+          {paidBy === ME && tracker.recordInLedger && (
             <Field>
               <FieldLabel htmlFor="bill-date" className={labelClass}>
                 Date
@@ -343,19 +344,21 @@ function SettleForm({
           </p>
         </Field>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field>
-            <FieldLabel htmlFor="settle-account" className={labelClass}>
-              {theyPay ? "Into" : "From"}
-            </FieldLabel>
-            <NativeSelect id="settle-account" name="accountId" defaultValue={editing?.accountId ?? accounts[0]?.id} className="w-full" selectClassName={selectClass}>
-              {accounts.map((a) => (
-                <NativeSelectOption key={a.id} value={a.id}>
-                  {a.name} · {formatPeso(a.balance)}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </Field>
+        <div className={cn("grid gap-4", tracker.recordInLedger && "sm:grid-cols-2")}>
+          {tracker.recordInLedger && (
+            <Field>
+              <FieldLabel htmlFor="settle-account" className={labelClass}>
+                {theyPay ? "Into" : "From"}
+              </FieldLabel>
+              <NativeSelect id="settle-account" name="accountId" defaultValue={editing?.accountId ?? accounts[0]?.id} className="w-full" selectClassName={selectClass}>
+                {accounts.map((a) => (
+                  <NativeSelectOption key={a.id} value={a.id}>
+                    {a.name} · {formatPeso(a.balance)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Field>
+          )}
           <Field>
             <FieldLabel htmlFor="settle-date" className={labelClass}>
               Date
@@ -457,14 +460,37 @@ function entryDetails(entry: SplitEntry, names: Map<string, string>, accountName
   const who = (id: string) => names.get(id) ?? "Someone";
   switch (entry.kind) {
     case "you-paid":
-      return `You paid ${formatPeso(entry.amount)} from ${accountName.get(entry.accountId ?? "") ?? "an account"} · your share ${formatPeso(entry.yourShare ?? 0)}`;
+      return entry.accountId
+        ? `You paid ${formatPeso(entry.amount)} from ${accountName.get(entry.accountId) ?? "an account"} · your share ${formatPeso(entry.yourShare ?? 0)}`
+        : `You paid · tracker-only`;
     case "they-paid":
       return `${who(entry.people[0]?.personId)} paid · your share ${formatPeso(entry.amount)}`;
     case "paid-you-back":
-      return `Into ${accountName.get(entry.accountId ?? "") ?? "an account"}`;
+      return entry.accountId ? `Into ${accountName.get(entry.accountId) ?? "an account"}` : "Tracker-only payback";
     case "you-paid-back":
-      return `From ${accountName.get(entry.accountId ?? "") ?? "an account"}`;
+      return entry.accountId ? `From ${accountName.get(entry.accountId) ?? "an account"}` : "Tracker-only payback";
   }
+}
+
+function InviteButton({ tracker }: { tracker: SplitTrackerView }) {
+  const [isPending, startTransition] = useTransition();
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={isPending}
+      onClick={() =>
+        startTransition(async () => {
+          const { url, error } = await createInviteLink(tracker.id);
+          if (error || !url) return void toast.error(error);
+          const how = await shareLink(url, tracker.name);
+          if (how === "copied") toast.success("Invite link copied. Paste it in a message to your friend.");
+        })
+      }
+    >
+      <Share2 /> {isPending ? "Making link…" : "Invite"}
+    </Button>
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -603,7 +629,12 @@ export function SplitTracker({ tracker, today }: { tracker: SplitTrackerView; to
           <Card>
             <CardHeader>
               <CardTitle className="text-lg font-semibold">People</CardTitle>
-              <CardDescription>Just names. They don&apos;t need the app.</CardDescription>
+              <CardDescription>Add names or invite Kalupi users.</CardDescription>
+              {active && (
+                <CardAction>
+                  <InviteButton tracker={tracker} />
+                </CardAction>
+              )}
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               {tracker.people.length > 0 && (

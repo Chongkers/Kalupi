@@ -2,26 +2,41 @@
 
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Calculator, LayoutGrid } from "lucide-react";
+import { ArrowLeftRight, Gauge, Landmark, ReceiptText, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { getMeta, setMeta } from "@/lib/local/db";
 
-const release = "1.0.6";
+const release = "1.0.7";
 const dismissalKey = `whatsNewDismissed:${release}`;
 
 const features = [
   {
-    icon: Calculator,
-    title: "Calculate in Add entry",
-    detail: "Tap the calculator beside Presets, then tap Use amount to fill in the result.",
+    icon: ArrowLeftRight,
+    title: "Utang tracker, Event invites & tracker-only mode",
+    detail: "Track money lent or borrowed, invite Kalupi users to Event Expenses, and optionally keep tracker entries out of your main balances.",
   },
   {
-    icon: LayoutGrid,
-    title: "Arrange your mobile dashboard",
-    detail: "See bill and budget previews. Go to Settings → Customize sections to pair or reorder your cards.",
+    icon: ReceiptText,
+    title: "One-time bills, upcoming preview & inline overview",
+    detail: "Add one-time or recurring bills, see your next 3 upcoming bills on desktop and mobile, and tap any bill on the dashboard to inspect, pay, or edit.",
+  },
+  {
+    icon: Gauge,
+    title: "Budget dials or bars & category breakdown",
+    detail: "Switch category limits between bars and compact dials, then tap any category to view all of this month’s expenses inside it.",
+  },
+  {
+    icon: Landmark,
+    title: "Bank & e-wallet picker + delete empty accounts",
+    detail: "Pick recognized banks and e-wallets with logos, use Other for custom ones, and delete unused accounts once their balance is ₱0.",
+  },
+  {
+    icon: Smartphone,
+    title: "Cleaner dashboard, transactions & compact Add entry",
+    detail: "Day-grouped transactions with daily net, tighter mobile Add entry, single-row Quick Add, and a refreshed Total balance card.",
   },
 ];
 
@@ -47,7 +62,7 @@ export function WhatsNewDialog() {
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md motion-reduce:animate-none">
         <DialogHeader className="pr-8">
           <DialogTitle className="text-xl font-semibold">What’s new in {release}</DialogTitle>
-          <DialogDescription className="sr-only">Updates to Add entry and the mobile dashboard.</DialogDescription>
+          <DialogDescription className="sr-only">Updates in Kalupi {release}.</DialogDescription>
         </DialogHeader>
         <ul className="divide-y">
           {features.map(({ icon: Icon, title, detail }) => (

@@ -109,7 +109,7 @@ function LogPreset({ preset, overview, onDone }: { preset: PresetRow; overview: 
   );
 }
 
-const MAX_ROWS = 2;
+const MAX_ROWS = 1;
 
 /** The new-preset sheet behind the + button; trackers load only when it opens. */
 function NewPreset({ overview, onDone }: { overview: Overview; onDone: () => void }) {
@@ -125,7 +125,7 @@ function NewPreset({ overview, onDone }: { overview: Overview; onDone: () => voi
   );
 }
 
-/** Dashboard preset chips: tap one, confirm, done (roadmap Phase 8). Shows up to two rows before offering the preset picker. */
+/** Dashboard preset chips: tap one, confirm, done (roadmap Phase 8). Shows one row before offering the preset picker. */
 export function QuickAdd({ overview }: { overview: Overview }) {
   const openerRef = useRef<HTMLButtonElement>(null);
   const pickerTriggerRef = useRef<HTMLButtonElement>(null);

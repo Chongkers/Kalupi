@@ -48,7 +48,7 @@ export function ScanScreenshot({ onAmount }: { onAmount: (centavos: number | nul
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-dashed p-3">
+    <div className="flex flex-col gap-2.5 rounded-xl border border-dashed p-2.5 sm:gap-3 sm:p-3">
       <input
         ref={input}
         type="file"
@@ -61,9 +61,9 @@ export function ScanScreenshot({ onAmount }: { onAmount: (centavos: number | nul
       />
 
       <div className="flex items-center justify-between gap-3">
-        <span className="flex flex-col">
-          <span className="font-medium">Scan a screenshot</span>
-          <span className="text-sm text-muted-foreground">GCash, Maya or bank receipt. Read on your phone, not uploaded.</span>
+        <span className="flex min-w-0 flex-col">
+          <span className="text-sm font-medium sm:text-base">Scan a screenshot</span>
+          <span className="text-xs text-muted-foreground sm:text-sm">GCash, Maya or bank receipt. Read on your phone.</span>
         </span>
         <Button
           type="button"

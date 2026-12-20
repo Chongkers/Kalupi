@@ -1,9 +1,9 @@
 "use client";
 
 import { PageHeader } from "@/components/page-header";
-import { BudgetBar } from "@/components/finance/budget-bar";
+import { BudgetLimitsView, BudgetVisualToggle } from "@/components/finance/budget-bar";
 import { BudgetTotal } from "@/components/finance/budget-summary";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMonth, monthStart } from "@/lib/dates";
 import { useOverview, type Overview } from "@/lib/local/hooks";
@@ -54,11 +54,19 @@ function Budget({ overview }: { overview: Overview }) {
           <Card>
             <CardHeader>
               <CardTitle className="text-lg font-semibold">By category</CardTitle>
+              <CardAction>
+                <BudgetVisualToggle value={overview.budgetVisual} />
+              </CardAction>
             </CardHeader>
-            <CardContent className="flex flex-col gap-5">
-              {budget.lines.map((line) => (
-                <BudgetBar key={line.categoryId} line={line} category={categories.find((c) => c.id === line.categoryId)} />
-              ))}
+            <CardContent>
+              <BudgetLimitsView
+                lines={budget.lines}
+                categories={categories}
+                visual={overview.budgetVisual}
+                transactions={overview.monthSpending}
+                accounts={overview.accounts}
+                today={today}
+              />
             </CardContent>
           </Card>
         )}

@@ -23,6 +23,7 @@ export function EntryForm({
   today,
   initial,
   defaultType = "contribution",
+  recordInLedger = true,
   onSaved,
 }: {
   trackerId: string;
@@ -34,6 +35,7 @@ export function EntryForm({
   today: DateString;
   initial?: Transaction;
   defaultType?: EntryType;
+  recordInLedger?: boolean;
   onSaved: () => void;
 }) {
   const [type, setType] = useState<EntryType>((initial?.type as EntryType) ?? defaultType);
@@ -106,24 +108,26 @@ export function EntryForm({
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field>
-            <FieldLabel htmlFor="entry-account" className={labelClass}>
-              {type === "contribution" ? "From" : "Back to"}
-            </FieldLabel>
-            <NativeSelect
-              id="entry-account"
-              name="accountId"
-              defaultValue={initial?.account_id ?? choices[0]?.id}
-              className="w-full"
-              selectClassName={selectClass}
-            >
-              {choices.map((a) => (
-                <NativeSelectOption key={a.id} value={a.id}>
-                  {a.name} · {formatPeso(a.balance)}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </Field>
+          {recordInLedger && (
+            <Field>
+              <FieldLabel htmlFor="entry-account" className={labelClass}>
+                {type === "contribution" ? "From" : "Back to"}
+              </FieldLabel>
+              <NativeSelect
+                id="entry-account"
+                name="accountId"
+                defaultValue={initial?.account_id ?? choices[0]?.id}
+                className="w-full"
+                selectClassName={selectClass}
+              >
+                {choices.map((a) => (
+                  <NativeSelectOption key={a.id} value={a.id}>
+                    {a.name} · {formatPeso(a.balance)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Field>
+          )}
           <Field>
             <FieldLabel htmlFor="entry-date" className={labelClass}>
               Date

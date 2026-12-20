@@ -59,7 +59,7 @@ function AddEntryFields({ onSaved }: { onSaved: () => void }) {
   const [scanned, setScanned] = useState<number | null>(null);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-3.5 sm:gap-6">
       <ScanScreenshot onAmount={setScanned} />
       {overview ? (
         <TransactionForm
@@ -90,20 +90,22 @@ export function AddEntryDialog() {
 
   return (
     <Dialog open={open} onOpenChange={(o) => set({ open: o })}>
-      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto p-5 sm:max-w-xl sm:p-6">
-        <DialogHeader>
+      <DialogContent className="max-h-[calc(100dvh-1.5rem)] grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-3 p-4 sm:max-h-[calc(100dvh-2rem)] sm:max-w-xl sm:gap-4 sm:p-6">
+        <DialogHeader className="pr-8">
           <DialogTitle>Add entry</DialogTitle>
-          <DialogDescription>Log money in, out, or between accounts</DialogDescription>
+          <DialogDescription className="text-xs sm:text-sm">Log money in, out, or between accounts</DialogDescription>
         </DialogHeader>
-        {/* Unmounted when closed, so each opening starts with an empty form */}
-        {open && (
-          <AddEntryForm
-            onSaved={() => {
-              set({ open: false });
-              toast.success("Entry saved");
-            }}
-          />
-        )}
+        <div className="min-w-0 overflow-y-auto overscroll-contain">
+          {/* Unmounted when closed, so each opening starts with an empty form */}
+          {open && (
+            <AddEntryForm
+              onSaved={() => {
+                set({ open: false });
+                toast.success("Entry saved");
+              }}
+            />
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );

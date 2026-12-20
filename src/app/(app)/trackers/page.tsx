@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CalendarClock, Goal, HandCoins, Plus, Users } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, CalendarClock, Goal, HandCoins, Plus, Users } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { MemberAvatar, Milestones, ProgressRing } from "@/components/trackers/progress-ring";
 import { TrackerForm, TrackerKindPicker } from "@/components/trackers/tracker-form";
@@ -14,8 +14,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatDay } from "@/lib/dates";
 import { daysUntil, monthlyNeeded } from "@/lib/finance/trackers";
 import type { TrackerKind } from "@/lib/finance/types";
-import { useTrackers, type GoalTrackerView, type SplitTrackerView, type TrackerView } from "@/lib/local/hooks";
+import { useTrackers, type GoalTrackerView, type SplitTrackerView, type TrackerView, type UtangTrackerView } from "@/lib/local/hooks";
 import { formatPeso } from "@/lib/money";
+import { cn } from "@/lib/utils";
 
 function SplitTrackerCard({ tracker, today }: { tracker: SplitTrackerView; today: string }) {
   const settled = tracker.owedToYou === 0 && tracker.youOwe === 0;
@@ -74,9 +75,56 @@ function SplitTrackerCard({ tracker, today }: { tracker: SplitTrackerView; today
   );
 }
 
+function UtangTrackerCard({ tracker, today }: { tracker: UtangTrackerView; today: string }) {
+  const theyOweMe = tracker.direction === "lent";
+  const percent = tracker.principal > 0 ? (tracker.paid / tracker.principal) * 100 : 100;
+  const days = tracker.target_date ? daysUntil(tracker.target_date, today) : null;
+
+  return (
+    <Link href={`/trackers/view?id=${tracker.id}`} className="group">
+      <Card className="h-full transition-colors group-hover:bg-accent/40">
+        <CardContent className="flex h-full flex-col gap-4">
+          <div className="flex items-start gap-4">
+            <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-secondary text-primary">
+              <ArrowLeftRight className="size-7" />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="truncate text-lg font-semibold">{tracker.name}</span>
+              <span className={cn("text-sm font-semibold tabular-nums", theyOweMe ? "text-income" : "text-expense")}>
+                {tracker.settled
+                  ? "Settled"
+                  : theyOweMe
+                    ? `${tracker.person} owes ${formatPeso(tracker.remaining, { whole: true })}`
+                    : `You owe ${tracker.person} ${formatPeso(tracker.remaining, { whole: true })}`}
+              </span>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {formatPeso(tracker.paid, { whole: true })} paid of {formatPeso(tracker.principal, { whole: true })}
+              </span>
+            </div>
+          </div>
+
+          <Milestones percent={percent} />
+
+          <div className="mt-auto flex items-center justify-between gap-3 border-t pt-3 text-sm text-muted-foreground">
+            <span>{tracker.recordInLedger ? "Utang" : "Utang · Tracker-only"}</span>
+            {days !== null && !tracker.settled && (
+              <span className={days < 0 ? "text-expense" : ""}>
+                <CalendarClock className="mr-1 inline size-3.5" />
+                {days < 0 ? `Due ${formatDay(tracker.target_date!, today)}` : `${days}d left`}
+              </span>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </Link>
+  );
+}
+
 function TrackerCard({ tracker, today }: { tracker: TrackerView; today: string }) {
   return tracker.kind === "split" ? (
     <SplitTrackerCard tracker={tracker} today={today} />
+  ) : tracker.kind === "utang" ? (
+    <UtangTrackerCard tracker={tracker} today={today} />
   ) : (
     <GoalTrackerCard tracker={tracker} today={today} />
   );
